@@ -7,7 +7,6 @@ import { Badge, Button, Field, inputClass } from '@/components/ui';
 import { buildQuery } from '@/lib/format';
 import { create as createQr } from '@/routes/items/qr';
 import { destroy, exportMethod as itemsExport, index, show as itemShow, store, update } from '@/routes/items';
-import { show as itemGroupShow } from '@/routes/item-groups';
 import type { Paginated } from '@/types';
 
 type ItemRow = {
@@ -213,28 +212,16 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
             label: 'Kode Item',
             sortable: true,
             render: (row) => (
-                <div>
-                    <Link href={itemShow(row.id).url} className="font-mono text-xs font-semibold text-blue-600 hover:underline">
-                        {row.code}
-                    </Link>
-                    {row.holder && <p className="mt-0.5 text-[11px] text-slate-400">Dipegang: {row.holder}</p>}
-                </div>
+                <Link href={itemShow(row.id).url} className="font-mono text-xs font-semibold text-blue-600 hover:underline">
+                    {row.code}
+                </Link>
             ),
         },
         {
             key: 'name',
             label: 'Item',
             sortable: true,
-            render: (row) => (
-                <div>
-                    <p className="font-medium text-slate-800">{row.name}</p>
-                    {row.item_group && (
-                        <Link href={itemGroupShow(row.item_group_id).url} className="text-xs text-slate-500 hover:text-blue-600">
-                            {row.item_group}
-                        </Link>
-                    )}
-                </div>
-            ),
+            render: (row) => <p className="font-medium text-slate-800">{row.name}</p>,
         },
         { key: 'purchase_date', label: 'Tanggal Pembelian', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.purchase_date_formatted}</span> },
         { key: 'color', label: 'Warna', render: (row) => row.color ?? '-' },

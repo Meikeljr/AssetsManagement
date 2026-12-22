@@ -3,8 +3,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import AppLayout, { ExportButton } from '@/components/app-layout';
 import { DataTable, FilterSelect, type Column } from '@/components/data-table';
 import { FormModal } from '@/components/modal';
-import { Badge, Button, Field, inputClass } from '@/components/ui';
-import { buildQuery, statusClass } from '@/lib/format';
+import { Button, Field, inputClass } from '@/components/ui';
+import { buildQuery } from '@/lib/format';
 import { exportMethod as mutationsExport, index, options as mutationOptionsRoute, returnMethod as mutationReturn, store, updateGroup } from '@/routes/mutations';
 import { cancel as cancelTransaction } from '@/routes/mutations/transaction';
 import type { AuthAccount, Paginated } from '@/types';
@@ -323,31 +323,7 @@ export default function MutationsIndex({ mutations, filters, employees, typeOpti
         });
     };
 
-    const statusMeta = (status: MutationRow['status']) => {
-        switch (status) {
-            case 'active':
-                return { label: 'Aktif', className: 'border-blue-200 bg-blue-100 text-blue-700' };
-            case 'completed':
-                return { label: 'Selesai', className: 'border-emerald-200 bg-emerald-100 text-emerald-700' };
-            case 'cancelled':
-                return { label: 'Dibatalkan', className: 'border-red-200 bg-red-100 text-red-700' };
-            default:
-                return { label: status, className: statusClass(status) };
-        }
-    };
-
     const columns: Column<MutationRow>[] = [
-        {
-            key: 'transaction_no',
-            label: 'No. Transaksi',
-            sortable: true,
-            render: (row) => (
-                <div>
-                    <span className="font-mono text-xs font-semibold text-slate-700">{row.transaction_no}</span>
-                    <p className="mt-1 text-[11px] text-slate-500">{row.type_label}</p>
-                </div>
-            ),
-        },
         {
             key: 'employee',
             label: 'Pengguna',
@@ -373,7 +349,6 @@ export default function MutationsIndex({ mutations, filters, employees, typeOpti
                     {row.items.map((item) => (
                         <li key={item.id} className={item.is_cancelled ? 'text-slate-400 line-through' : ''}>
                             {item.name} ({item.code})
-                            {item.from_employee && <span className="ml-1 text-slate-400">dari {item.from_employee}</span>}
                         </li>
                     ))}
                 </ul>
@@ -384,14 +359,6 @@ export default function MutationsIndex({ mutations, filters, employees, typeOpti
             label: 'Tanggal Mutasi',
             sortable: true,
             render: (row) => <span className="whitespace-nowrap">{row.mutation_date_formatted}</span>,
-        },
-        {
-            key: 'status',
-            label: 'Status',
-            render: (row) => {
-                const meta = statusMeta(row.status);
-                return <Badge className={meta.className}>{meta.label}</Badge>;
-            },
         },
         {
             key: 'actions',
