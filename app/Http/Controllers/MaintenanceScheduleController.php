@@ -29,7 +29,7 @@ class MaintenanceScheduleController extends Controller
             ->with(['employee.department', 'employee.location', 'item', 'technician', 'record'])
             ->when($search !== '', function (Builder $q) use ($search) {
                 $q->where(function (Builder $inner) use ($search) {
-                    $inner->whereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%")->orWhere('nik', 'like', "%{$search}%"))
+                    $inner->whereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('employee.location', fn (Builder $l) => $l->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('item', fn (Builder $i) => $i->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"))
                         ->orWhereHas('technician', fn (Builder $t) => $t->where('username', 'like', "%{$search}%"));
@@ -48,7 +48,6 @@ class MaintenanceScheduleController extends Controller
             'employee' => [
                 'id' => $schedule->employee?->id,
                 'name' => $schedule->employee?->name,
-                'nik' => $schedule->employee?->nik,
             ],
             'location' => $schedule->employee?->location?->name,
             'department' => $schedule->employee?->department?->name,

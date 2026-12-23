@@ -15,28 +15,38 @@ export function formatRupiah(value: number | string | null | undefined): string 
 export function statusClass(status: string): string {
     switch (status) {
         case 'Available':
-            return 'border-blue-200 bg-blue-100 text-blue-700';
+        case 'Selesai':
+        case 'Tepat Waktu':
+            return 'border-moss-200 bg-moss-50 text-moss-800';
         case 'Used':
-            return 'border-amber-200 bg-amber-100 text-amber-700';
         case 'Perbaikan':
-            return 'border-purple-200 bg-purple-100 text-purple-700';
+        case 'Draf':
+            return 'border-ember-200 bg-ember-50 text-ember-800';
         case 'Dimusnahkan':
         case 'Rusak':
         case 'Terlambat':
-            return 'border-red-200 bg-red-100 text-red-700';
-        case 'Selesai':
-        case 'Tepat Waktu':
-            return 'border-emerald-200 bg-emerald-100 text-emerald-700';
-        case 'Draf':
-            return 'border-yellow-200 bg-yellow-100 text-yellow-800';
+            return 'border-clay-200 bg-clay-50 text-clay-800';
         case 'Terjadwal':
-            return 'border-slate-200 bg-slate-100 text-slate-700';
         default:
-            return 'border-slate-200 bg-slate-100 text-slate-700';
+            return 'border-ink-200 bg-ink-50 text-ink-700';
     }
 }
 
-export function buildQuery(filters: Record<string, string | number | null | undefined>): Record<string, string | number> {
+export function qualityClass(quality: string): string {
+    return quality === 'Baik'
+        ? 'border-moss-200 bg-moss-50 text-moss-800'
+        : 'border-clay-200 bg-clay-50 text-clay-800';
+}
+
+export function activeClass(isActive: boolean): string {
+    return isActive
+        ? 'border-moss-200 bg-moss-50 text-moss-800'
+        : 'border-ink-200 bg-ink-50 text-ink-600';
+}
+
+export function buildQuery(
+    filters: Record<string, string | number | null | undefined>,
+): Record<string, string | number> {
     const query: Record<string, string | number> = {};
 
     Object.entries(filters).forEach(([key, value]) => {
@@ -60,6 +70,13 @@ export function queryString(filters: Record<string, string | number | null | und
     return result === '' ? '' : `?${result}`;
 }
 
-export function download(url: string): void {
-    window.location.href = url;
+export function withQuery(
+    url: string,
+    filters: Record<string, string | number | null | undefined>,
+): string {
+    const query = new URLSearchParams(
+        Object.entries(buildQuery(filters)).map(([key, value]) => [key, String(value)]),
+    ).toString();
+
+    return query === '' ? url : `${url}?${query}`;
 }

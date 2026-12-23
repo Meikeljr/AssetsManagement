@@ -53,7 +53,7 @@ class MaintenanceRealizationController extends Controller
             ],
             'options' => [
                 'locations' => Location::query()->orderBy('name')->get(['id', 'code', 'name', 'is_active']),
-                'employees' => Employee::query()->orderBy('name')->get(['id', 'name', 'nik']),
+                'employees' => Employee::query()->orderBy('name')->get(['id', 'name']),
                 'technicians' => Account::query()
                     ->whereIn('role', [Role::Technician->value, Role::Admin->value])
                     ->where('is_active', true)
@@ -75,13 +75,16 @@ class MaintenanceRealizationController extends Controller
             ->orderBy('planned_date')
             ->orderBy('id')
             ->get()
-            ->map(function (MaintenanceSchedule $schedule) {
+            ->map(function (MaintenanceSchedule $schedule, int $index) {
                 $row = $this->mapRow($schedule);
 
                 return [
+                    $index + 1,
                     $row['employee_name'],
                     $row['location'],
-                    trim(($row['item_name'] ?? '').' ('.($row['item_code'] ?? '').')'),
+                    $row['department'],
+                    $row['item_name'],
+                    $row['item_code'],
                     $row['planned_date_formatted'],
                     $row['realization_date_formatted'] ?? '',
                     $row['technician'] ?? '',
@@ -93,8 +96,8 @@ class MaintenanceRealizationController extends Controller
 
         return Excel::download(
             new ArrayExport([
-                'Pengguna', 'Lokasi', 'Aset', 'Tanggal Rencana', 'Tanggal Realisasi',
-                'Teknisi', 'Status', 'Ketepatan Waktu',
+                'No', 'Pengguna', 'Lokasi', 'Departemen', 'Aset', 'Kode Aset', 'Tanggal Rencana',
+                'Tanggal Realisasi', 'Teknisi', 'Status', 'Ketepatan Waktu',
             ], $rows),
             'realisasi-maintenance_'.now()->format('Y-m-d').'.xlsx'
         );
@@ -176,7 +179,7 @@ class MaintenanceRealizationController extends Controller
             ->when($filters['search'] !== '', function (Builder $q) use ($filters) {
                 $search = $filters['search'];
                 $q->where(function (Builder $inner) use ($search) {
-                    $inner->whereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%")->orWhere('nik', 'like', "%{$search}%"))
+                    $inner->whereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('employee.location', fn (Builder $l) => $l->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('item', fn (Builder $i) => $i->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"))
                         ->orWhereHas('technician', fn (Builder $t) => $t->where('username', 'like', "%{$search}%"));
@@ -217,7 +220,6 @@ class MaintenanceRealizationController extends Controller
         return [
             'id' => $schedule->id,
             'employee_name' => $schedule->employee?->name,
-            'employee_nik' => $schedule->employee?->nik,
             'location' => $schedule->employee?->location?->name,
             'department' => $schedule->employee?->department?->name,
             'item_name' => $schedule->item?->name,

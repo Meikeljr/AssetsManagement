@@ -3,7 +3,13 @@ import { useState } from 'react';
 import AppLayout from '@/components/app-layout';
 import { DataTable, FilterSelect, type Column } from '@/components/data-table';
 import { ConfirmDialog, FormModal } from '@/components/modal';
-import { Badge, Button, Field, inputClass } from '@/components/ui';
+import {
+    ActionIconButton,
+    Badge,
+    Button,
+    Field,
+    inputClass,
+} from '@/components/ui';
 import { buildQuery } from '@/lib/format';
 import { destroy, index, store, toggle, update } from '@/routes/accounts';
 import type { Paginated } from '@/types';
@@ -43,7 +49,12 @@ type FormData = {
     is_active: boolean;
 };
 
-export default function AccountsIndex({ accounts, filters, roles, currentAccountId }: Props) {
+export default function AccountsIndex({
+    accounts,
+    filters,
+    roles,
+    currentAccountId,
+}: Props) {
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<AccountRow | null>(null);
     const [deleting, setDeleting] = useState<AccountRow | null>(null);
@@ -62,7 +73,10 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
     const applyFilter = (key: keyof Filters, value: string | number | null) => {
         router.get(
             index().url,
-            buildQuery({ ...filters, [key]: value === '' || value === null ? undefined : value }),
+            buildQuery({
+                ...filters,
+                [key]: value === '' || value === null ? undefined : value,
+            }),
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
@@ -128,7 +142,11 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
 
     const handleToggle = (row: AccountRow) => {
         setTogglingId(row.id);
-        router.post(toggle(row.id).url, {}, { preserveScroll: true, onFinish: () => setTogglingId(null) });
+        router.post(
+            toggle(row.id).url,
+            {},
+            { preserveScroll: true, onFinish: () => setTogglingId(null) },
+        );
     };
 
     const columns: Column<AccountRow>[] = [
@@ -138,8 +156,12 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
             sortable: true,
             render: (row) => (
                 <div>
-                    <p className="font-medium text-slate-800">{row.username}</p>
-                    {row.id === currentAccountId && <span className="text-[11px] text-blue-600">Akun Anda</span>}
+                    <p className="font-medium text-ink-900">{row.username}</p>
+                    {row.id === currentAccountId && (
+                        <span className="text-[11px] font-medium text-ember-700">
+                            Akun Anda
+                        </span>
+                    )}
                 </div>
             ),
         },
@@ -148,14 +170,24 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
             key: 'role',
             label: 'Peran',
             sortable: true,
-            render: (row) => <Badge className="border-blue-200 bg-blue-50 text-blue-700">{row.role_label}</Badge>,
+            render: (row) => (
+                <Badge className="border-ink-200 bg-ink-50 text-ink-700">
+                    {row.role_label}
+                </Badge>
+            ),
         },
         {
             key: 'is_active',
             label: 'Status',
             sortable: true,
             render: (row) => (
-                <Badge className={row.is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-100 text-slate-500'}>
+                <Badge
+                    className={
+                        row.is_active
+                            ? 'border-moss-200 bg-moss-50 text-moss-800'
+                            : 'border-ink-200 bg-ink-50 text-ink-600'
+                    }
+                >
                     {row.is_active ? 'Aktif' : 'Nonaktif'}
                 </Badge>
             ),
@@ -163,28 +195,35 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
         { key: 'created_at', label: 'Dibuat' },
         {
             key: 'actions',
-            label: 'Action',
+            label: 'Actions',
             render: (row) => (
                 <div className="flex flex-wrap items-center gap-1.5">
-                    <Button variant="primary" className="px-2.5 py-1 text-xs" onClick={() => openEdit(row)}>
-                        Edit
-                    </Button>
-                    <Button
+                    <ActionIconButton
+                        icon="edit"
+                        label={`Edit akun ${row.username}`}
+                        variant="primary"
+                        onClick={() => openEdit(row)}
+                    />
+                    <ActionIconButton
+                        icon="toggle"
+                        label={
+                            row.is_active
+                                ? `Nonaktifkan akun ${row.username}`
+                                : `Aktifkan akun ${row.username}`
+                        }
                         variant="secondary"
-                        className="px-2.5 py-1 text-xs"
-                        disabled={row.id === currentAccountId || togglingId === row.id}
+                        disabled={
+                            row.id === currentAccountId || togglingId === row.id
+                        }
                         onClick={() => handleToggle(row)}
-                    >
-                        {row.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                    </Button>
-                    <Button
+                    />
+                    <ActionIconButton
+                        icon="delete"
+                        label={`Hapus akun ${row.username}`}
                         variant="danger"
-                        className="px-2.5 py-1 text-xs"
                         disabled={row.id === currentAccountId}
                         onClick={() => setDeleting(row)}
-                    >
-                        Hapus
-                    </Button>
+                    />
                 </div>
             ),
         },
@@ -196,7 +235,18 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
             breadcrumb={['Master']}
             actions={
                 <Button onClick={openCreate}>
-                    <span className="text-base leading-none">+</span> Tambah Akun
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        className="h-4 w-4"
+                        aria-hidden="true"
+                    >
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    Tambah Akun
                 </Button>
             }
         >
@@ -213,7 +263,10 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
                             placeholder="Semua Peran"
                             value={filters.role}
                             onChange={(value) => applyFilter('role', value)}
-                            options={roles.map((role) => ({ value: role.value, label: role.label }))}
+                            options={roles.map((role) => ({
+                                value: role.value,
+                                label: role.label,
+                            }))}
                         />
                         <FilterSelect
                             ariaLabel="Filter status"
@@ -238,11 +291,18 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
                 widthClass="max-w-xl"
             >
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Username" required error={form.errors.username} hint="Huruf, angka, dash, underscore.">
+                    <Field
+                        label="Username"
+                        required
+                        error={form.errors.username}
+                        hint="Huruf, angka, dash, underscore."
+                    >
                         <input
                             className={inputClass}
                             value={form.data.username}
-                            onChange={(event) => form.setData('username', event.target.value)}
+                            onChange={(event) =>
+                                form.setData('username', event.target.value)
+                            }
                             autoComplete="off"
                         />
                     </Field>
@@ -251,12 +311,20 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
                             type="email"
                             className={inputClass}
                             value={form.data.email}
-                            onChange={(event) => form.setData('email', event.target.value)}
+                            onChange={(event) =>
+                                form.setData('email', event.target.value)
+                            }
                             autoComplete="off"
                         />
                     </Field>
                     <Field label="Peran" required error={form.errors.role}>
-                        <select className={inputClass} value={form.data.role} onChange={(event) => form.setData('role', event.target.value)}>
+                        <select
+                            className={inputClass}
+                            value={form.data.role}
+                            onChange={(event) =>
+                                form.setData('role', event.target.value)
+                            }
+                        >
                             {roles.map((role) => (
                                 <option key={role.value} value={role.value}>
                                     {role.label}
@@ -264,13 +332,18 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
                             ))}
                         </select>
                     </Field>
-                    <div className="flex items-end pb-2">
-                        <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <div className="flex items-end pb-1">
+                        <label className="flex min-h-11 items-center gap-2 text-sm text-ink-800">
                             <input
                                 type="checkbox"
                                 className="h-4 w-4"
                                 checked={form.data.is_active}
-                                onChange={(event) => form.setData('is_active', event.target.checked)}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'is_active',
+                                        event.target.checked,
+                                    )
+                                }
                             />
                             Akun aktif
                         </label>
@@ -279,29 +352,45 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
                         label={editing ? 'Password Baru' : 'Password'}
                         required={!editing}
                         error={form.errors.password}
-                        hint={editing ? 'Kosongkan jika tidak mengubah password. Minimal 8 karakter.' : 'Minimal 8 karakter.'}
+                        hint={
+                            editing
+                                ? 'Kosongkan jika tidak mengubah password. Minimal 8 karakter.'
+                                : 'Minimal 8 karakter.'
+                        }
                     >
                         <input
                             type="password"
                             className={inputClass}
                             value={form.data.password}
-                            onChange={(event) => form.setData('password', event.target.value)}
+                            onChange={(event) =>
+                                form.setData('password', event.target.value)
+                            }
                             autoComplete="new-password"
                         />
                     </Field>
-                    <Field label="Konfirmasi Password" required={!editing} error={form.errors.password_confirmation}>
+                    <Field
+                        label="Konfirmasi Password"
+                        required={!editing}
+                        error={form.errors.password_confirmation}
+                    >
                         <input
                             type="password"
                             className={inputClass}
                             value={form.data.password_confirmation}
-                            onChange={(event) => form.setData('password_confirmation', event.target.value)}
+                            onChange={(event) =>
+                                form.setData(
+                                    'password_confirmation',
+                                    event.target.value,
+                                )
+                            }
                             autoComplete="new-password"
                         />
                     </Field>
                 </div>
                 {editing?.id === currentAccountId && (
-                    <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                        Anda tidak dapat menonaktifkan atau mengubah peran akun sendiri melalui form ini.
+                    <p className="rounded-md border border-ink-200 bg-paper-50 px-3 py-2 text-xs text-ink-700">
+                        Anda tidak dapat menonaktifkan atau mengubah peran akun
+                        sendiri melalui form ini.
                     </p>
                 )}
             </FormModal>
@@ -311,7 +400,8 @@ export default function AccountsIndex({ accounts, filters, roles, currentAccount
                 title="Hapus Akun Login"
                 message={
                     <span>
-                        Yakin ingin menghapus akun <strong>{deleting?.username}</strong>?
+                        Yakin ingin menghapus akun{' '}
+                        <strong>{deleting?.username}</strong>?
                     </span>
                 }
                 confirmLabel="Hapus"

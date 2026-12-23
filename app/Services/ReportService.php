@@ -37,7 +37,6 @@ class ReportService
             'label' => 'Report by User',
             'columns' => [
                 ['key' => 'name', 'label' => 'Pengguna', 'sortable' => true],
-                ['key' => 'nik', 'label' => 'NIK'],
                 ['key' => 'department', 'label' => 'Departemen'],
                 ['key' => 'affiliation', 'label' => 'Afiliasi'],
                 ['key' => 'location', 'label' => 'Lokasi'],
@@ -97,7 +96,6 @@ class ReportService
             'label' => 'History by User',
             'columns' => [
                 ['key' => 'employee', 'label' => 'Pengguna'],
-                ['key' => 'nik', 'label' => 'NIK'],
                 ['key' => 'affiliation', 'label' => 'Afiliasi'],
                 ['key' => 'date', 'label' => 'Tanggal', 'sortable' => true],
                 ['key' => 'transaction_no', 'label' => 'No. Transaksi'],
@@ -133,12 +131,16 @@ class ReportService
     {
         $columns = self::TYPES[$type]['columns'];
         $paginator = $this->build($type, $filters, 100000);
-        $rows = $paginator->getCollection()->map(function (array $row) use ($columns) {
-            return array_map(fn (array $column) => $row[$column['key']] ?? '', $columns);
-        })->values()->all();
+        $rows = $paginator->getCollection()
+            ->map(fn (array $row, int $index) => [
+                $index + 1,
+                ...array_map(fn (array $column) => $row[$column['key']] ?? '', $columns),
+            ])
+            ->values()
+            ->all();
 
         return [
-            'headings' => array_map(fn (array $column) => $column['label'], $columns),
+            'headings' => ['No', ...array_map(fn (array $column) => $column['label'], $columns)],
             'rows' => $rows,
         ];
     }
@@ -214,7 +216,6 @@ class ReportService
                 $search = $filters['search'];
                 $q->where(function (Builder $inner) use ($search) {
                     $inner->where('name', 'like', "%{$search}%")
-                        ->orWhere('nik', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%");
                 });
             })
@@ -223,7 +224,6 @@ class ReportService
 
         $paginator->through(fn (Employee $employee) => [
             'name' => $employee->name,
-            'nik' => $employee->nik,
             'department' => $employee->department?->name,
             'affiliation' => $employee->affiliation?->name,
             'location' => $employee->location?->name,
@@ -373,8 +373,7 @@ class ReportService
                         $inner->orWhereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%"));
                     } else {
                         $inner->orWhereHas('employee', fn (Builder $e) => $e
-                            ->where('name', 'like', "%{$search}%")
-                            ->orWhere('nik', 'like', "%{$search}%"));
+                            ->where('name', 'like', "%{$search}%"));
                     }
                 });
             })
@@ -390,7 +389,6 @@ class ReportService
             'item_code' => $mutation->item?->code,
             'type' => $mutation->type->label(),
             'employee' => $mutation->employee?->name,
-            'nik' => $mutation->employee?->nik,
             'affiliation' => $mutation->affiliation?->name,
             'notes' => $mutation->notes,
         ]);

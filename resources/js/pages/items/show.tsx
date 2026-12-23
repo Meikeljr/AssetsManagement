@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import AppLayout from '@/components/app-layout';
 import { Badge, ButtonLink, Card } from '@/components/ui';
-import { formatRupiah, statusClass } from '@/lib/format';
+import { formatRupiah, qualityClass, statusClass } from '@/lib/format';
 import { index } from '@/routes/items';
 import { show as itemGroupShow } from '@/routes/item-groups';
 
@@ -23,7 +23,6 @@ type Props = {
         quality: string;
         status: string;
         status_label: string;
-        status_class: string;
         holder: string | null;
         holder_affiliation: string | null;
         disposed_at: string | null;
@@ -61,120 +60,206 @@ export default function ItemShow({ item, mutations, maintenances }: Props) {
             title="Detail Item"
             breadcrumb={['Transaksi Item', 'Penambahan Item', item.code]}
             actions={
-                <ButtonLink href={index().url} variant="secondary">Kembali</ButtonLink>
+                <ButtonLink href={index().url} variant="secondary">
+                    Kembali
+                </ButtonLink>
             }
         >
             <div className="space-y-4">
-                <Card className="p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <p className="font-mono text-sm text-slate-500">{item.code}</p>
-                            <h2 className="text-xl font-bold text-slate-800">{item.name}</h2>
-                            <p className="mt-1 text-sm text-slate-500">
+                <Card className="p-5 sm:p-6">
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                        <div className="min-w-0">
+                            <span className="code-tag">{item.code}</span>
+                            <h2 className="mt-2 text-xl font-semibold text-ink-950">
+                                {item.name}
+                            </h2>
+                            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-600">
                                 {item.item_group ? (
-                                    <Link href={itemGroupShow(item.item_group_id ?? 0).url} className="hover:text-blue-600">
-                                        {item.item_group}
-                                    </Link>
+                                    item.item_group_id ? (
+                                        <Link
+                                            href={itemGroupShow(item.item_group_id).url}
+                                            className="rounded-sm font-medium text-ember-700 underline-offset-4 hover:underline"
+                                        >
+                                            {item.item_group}
+                                        </Link>
+                                    ) : (
+                                        item.item_group
+                                    )
                                 ) : (
                                     '-'
                                 )}
-                                {' · '}
-                                {item.department ?? '-'} · {item.category ?? '-'} · {item.brand ?? '-'}
+                                <span aria-hidden="true">/</span>
+                                <span>{item.department ?? '-'}</span>
+                                <span aria-hidden="true">/</span>
+                                <span>{item.category ?? '-'}</span>
+                                <span aria-hidden="true">/</span>
+                                <span>{item.brand ?? '-'}</span>
                             </p>
                         </div>
-                        <div className="flex flex-col items-end gap-1.5">
-                            <Badge className={item.status_class}>{item.status_label}</Badge>
-                            <Badge className={item.quality === 'Baik' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge className={statusClass(item.status)}>{item.status_label}</Badge>
+                            <Badge className={qualityClass(item.quality)}>
                                 Kualitas: {item.quality}
                             </Badge>
                         </div>
                     </div>
 
-                    <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                        <div>
-                            <p className="text-xs text-slate-500 uppercase">Tanggal Pembelian</p>
-                            <p className="mt-1 font-medium text-slate-800">{item.purchase_date}</p>
+                    <dl className="mt-6 grid gap-px overflow-hidden rounded-md border border-ink-200 bg-ink-200 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="bg-white p-4">
+                            <dt className="text-xs font-medium text-ink-600">
+                                Tanggal pembelian
+                            </dt>
+                            <dd className="mt-1 font-medium text-ink-900">
+                                {item.purchase_date}
+                            </dd>
                         </div>
-                        <div>
-                            <p className="text-xs text-slate-500 uppercase">Warna</p>
-                            <p className="mt-1 font-medium text-slate-800">{item.color ?? '-'}</p>
+                        <div className="bg-white p-4">
+                            <dt className="text-xs font-medium text-ink-600">Warna</dt>
+                            <dd className="mt-1 font-medium text-ink-900">
+                                {item.color ?? '-'}
+                            </dd>
                         </div>
-                        <div>
-                            <p className="text-xs text-slate-500 uppercase">Vendor</p>
-                            <p className="mt-1 font-medium text-slate-800">{item.vendor ?? '-'}</p>
+                        <div className="bg-white p-4">
+                            <dt className="text-xs font-medium text-ink-600">Vendor</dt>
+                            <dd className="mt-1 font-medium text-ink-900">
+                                {item.vendor ?? '-'}
+                            </dd>
                         </div>
-                        <div>
-                            <p className="text-xs text-slate-500 uppercase">Harga</p>
-                            <p className="mt-1 font-medium text-slate-800">{formatRupiah(item.price)}</p>
+                        <div className="bg-white p-4">
+                            <dt className="text-xs font-medium text-ink-600">Harga</dt>
+                            <dd className="numeric mt-1 font-medium text-ink-900">
+                                {formatRupiah(item.price)}
+                            </dd>
                         </div>
-                        <div>
-                            <p className="text-xs text-slate-500 uppercase">Pemegang Saat Ini</p>
-                            <p className="mt-1 font-medium text-slate-800">{item.holder ?? '-'}</p>
-                            {item.holder_affiliation && <p className="text-xs text-slate-500">{item.holder_affiliation}</p>}
+                        <div className="bg-white p-4">
+                            <dt className="text-xs font-medium text-ink-600">
+                                Pemegang saat ini
+                            </dt>
+                            <dd className="mt-1 font-medium text-ink-900">
+                                {item.holder ?? '-'}
+                            </dd>
+                            {item.holder_affiliation && (
+                                <dd className="mt-0.5 text-xs text-ink-600">
+                                    {item.holder_affiliation}
+                                </dd>
+                            )}
                         </div>
-                        <div>
-                            <p className="text-xs text-slate-500 uppercase">QR Code</p>
-                            <p className="mt-1 font-medium text-slate-800">{item.qr_generated_at ? `Dibuat ${item.qr_generated_at}` : 'Belum dibuat'}</p>
+                        <div className="bg-white p-4">
+                            <dt className="text-xs font-medium text-ink-600">QR Code</dt>
+                            <dd className="mt-1 font-medium text-ink-900">
+                                {item.qr_generated_at
+                                    ? `Dibuat ${item.qr_generated_at}`
+                                    : 'Belum dibuat'}
+                            </dd>
                         </div>
                         {item.disposed_at && (
-                            <div>
-                                <p className="text-xs text-slate-500 uppercase">Tanggal Pemusnahan</p>
-                                <p className="mt-1 font-medium text-red-600">{item.disposed_at}</p>
+                            <div className="bg-white p-4">
+                                <dt className="text-xs font-medium text-ink-600">
+                                    Tanggal pemusnahan
+                                </dt>
+                                <dd className="mt-1 font-medium text-clay-700">
+                                    {item.disposed_at}
+                                </dd>
                             </div>
                         )}
                         {item.disposal_reason && (
-                            <div className="sm:col-span-2">
-                                <p className="text-xs text-slate-500 uppercase">Alasan Pemusnahan</p>
-                                <p className="mt-1 text-slate-700">{item.disposal_reason}</p>
+                            <div className="bg-white p-4 sm:col-span-2 lg:col-span-3">
+                                <dt className="text-xs font-medium text-ink-600">
+                                    Alasan pemusnahan
+                                </dt>
+                                <dd className="mt-1 text-ink-800">{item.disposal_reason}</dd>
                             </div>
                         )}
-                        <div className="sm:col-span-2 lg:col-span-4">
-                            <p className="text-xs text-slate-500 uppercase">Spesifikasi</p>
-                            <p className="mt-1 whitespace-pre-line text-slate-700">{item.specification}</p>
+                        <div className="bg-white p-4 sm:col-span-2 lg:col-span-4">
+                            <dt className="text-xs font-medium text-ink-600">Spesifikasi</dt>
+                            <dd className="mt-1 whitespace-pre-line text-ink-800">
+                                {item.specification}
+                            </dd>
                         </div>
-                    </div>
+                    </dl>
                 </Card>
 
                 <Card className="overflow-hidden">
-                    <div className="border-b border-slate-100 px-4 py-3">
-                        <h3 className="font-semibold text-slate-800">Riwayat Mutasi</h3>
+                    <div className="border-b border-ink-200 px-5 py-4">
+                        <h3 className="font-semibold text-ink-950">Riwayat mutasi</h3>
                     </div>
-                    <div className="overflow-x-auto">
+                    <div
+                        role="region"
+                        aria-label="Tabel riwayat mutasi"
+                        tabIndex={0}
+                        className="overflow-x-auto focus-visible:outline-offset-[-2px]"
+                    >
                         <table className="w-full min-w-[760px] text-left text-sm">
-                            <thead className="bg-slate-50 text-xs text-slate-600 uppercase">
+                            <thead className="bg-paper-50 text-xs text-ink-700">
                                 <tr>
-                                    <th className="px-3 py-3">Tanggal</th>
-                                    <th className="px-3 py-3">No. Transaksi</th>
-                                    <th className="px-3 py-3">Jenis</th>
-                                    <th className="px-3 py-3">Pengguna</th>
-                                    <th className="px-3 py-3">Dari Pengguna</th>
-                                    <th className="px-3 py-3">Afiliasi</th>
-                                    <th className="px-3 py-3">Catatan</th>
-                                    <th className="px-3 py-3">Status</th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Tanggal
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        No. transaksi
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Jenis
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Pengguna
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Dari pengguna
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Afiliasi
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Catatan
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Status
+                                    </th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-ink-100">
                                 {mutations.length === 0 ? (
                                     <tr>
-                                        <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                                        <td colSpan={8} className="px-4 py-8 text-sm text-ink-600">
                                             Belum ada riwayat mutasi.
                                         </td>
                                     </tr>
                                 ) : (
                                     mutations.map((mutation) => (
-                                        <tr key={mutation.id}>
-                                            <td className="px-3 py-3 whitespace-nowrap text-slate-600">{mutation.mutation_date}</td>
-                                            <td className="px-3 py-3 font-mono text-xs text-slate-600">{mutation.transaction_no}</td>
-                                            <td className="px-3 py-3 text-slate-700">{mutation.type_label}</td>
-                                            <td className="px-3 py-3 text-slate-700">{mutation.employee ?? '-'}</td>
-                                            <td className="px-3 py-3 text-slate-600">{mutation.from_employee ?? '-'}</td>
-                                            <td className="px-3 py-3 text-slate-600">{mutation.affiliation ?? '-'}</td>
-                                            <td className="max-w-xs px-3 py-3 text-slate-600">{mutation.notes ?? '-'}</td>
+                                        <tr key={mutation.id} className="align-top">
+                                            <td className="px-3 py-3 whitespace-nowrap text-ink-700">
+                                                {mutation.mutation_date}
+                                            </td>
+                                            <td className="px-3 py-3">
+                                                <span className="code-tag">
+                                                    {mutation.transaction_no}
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-3 text-ink-700">
+                                                {mutation.type_label}
+                                            </td>
+                                            <td className="px-3 py-3 font-medium text-ink-800">
+                                                {mutation.employee ?? '-'}
+                                            </td>
+                                            <td className="px-3 py-3 text-ink-700">
+                                                {mutation.from_employee ?? '-'}
+                                            </td>
+                                            <td className="px-3 py-3 text-ink-700">
+                                                {mutation.affiliation ?? '-'}
+                                            </td>
+                                            <td className="max-w-xs px-3 py-3 text-ink-700">
+                                                {mutation.notes ?? '-'}
+                                            </td>
                                             <td className="px-3 py-3">
                                                 {mutation.cancelled ? (
-                                                    <Badge className="border-red-200 bg-red-50 text-red-700">Dibatalkan</Badge>
+                                                    <Badge className="border-clay-200 bg-clay-50 text-clay-800">
+                                                        Dibatalkan
+                                                    </Badge>
                                                 ) : (
-                                                    <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">Tercatat</Badge>
+                                                    <Badge className="border-moss-200 bg-moss-50 text-moss-800">
+                                                        Tercatat
+                                                    </Badge>
                                                 )}
                                             </td>
                                         </tr>
@@ -186,39 +271,62 @@ export default function ItemShow({ item, mutations, maintenances }: Props) {
                 </Card>
 
                 <Card className="overflow-hidden">
-                    <div className="border-b border-slate-100 px-4 py-3">
-                        <h3 className="font-semibold text-slate-800">Riwayat Maintenance</h3>
+                    <div className="border-b border-ink-200 px-5 py-4">
+                        <h3 className="font-semibold text-ink-950">Riwayat maintenance</h3>
                     </div>
-                    <div className="overflow-x-auto">
+                    <div
+                        role="region"
+                        aria-label="Tabel riwayat maintenance"
+                        tabIndex={0}
+                        className="overflow-x-auto focus-visible:outline-offset-[-2px]"
+                    >
                         <table className="w-full min-w-[640px] text-left text-sm">
-                            <thead className="bg-slate-50 text-xs text-slate-600 uppercase">
+                            <thead className="bg-paper-50 text-xs text-ink-700">
                                 <tr>
-                                    <th className="px-3 py-3">Periode</th>
-                                    <th className="px-3 py-3">Tanggal Rencana</th>
-                                    <th className="px-3 py-3">Teknisi</th>
-                                    <th className="px-3 py-3">Status</th>
-                                    <th className="px-3 py-3">Disubmit</th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Periode
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Tanggal rencana
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Teknisi
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Status
+                                    </th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-3 font-semibold">
+                                        Disubmit
+                                    </th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-ink-100">
                                 {maintenances.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                                        <td colSpan={5} className="px-4 py-8 text-sm text-ink-600">
                                             Belum ada jadwal maintenance.
                                         </td>
                                     </tr>
                                 ) : (
                                     maintenances.map((schedule) => (
-                                        <tr key={schedule.id}>
-                                            <td className="px-3 py-3 text-slate-700">
-                                                {schedule.year} · Q{schedule.quarter}
+                                        <tr key={schedule.id} className="align-top">
+                                            <td className="px-3 py-3 text-ink-800">
+                                                {schedule.year}, Q{schedule.quarter}
                                             </td>
-                                            <td className="px-3 py-3 text-slate-600">{schedule.planned_date}</td>
-                                            <td className="px-3 py-3 text-slate-600">{schedule.technician ?? '-'}</td>
+                                            <td className="px-3 py-3 whitespace-nowrap text-ink-700">
+                                                {schedule.planned_date}
+                                            </td>
+                                            <td className="px-3 py-3 text-ink-700">
+                                                {schedule.technician ?? '-'}
+                                            </td>
                                             <td className="px-3 py-3">
-                                                <Badge className={statusClass(schedule.status_label)}>{schedule.status_label}</Badge>
+                                                <Badge className={statusClass(schedule.status_label)}>
+                                                    {schedule.status_label}
+                                                </Badge>
                                             </td>
-                                            <td className="px-3 py-3 text-slate-600">{schedule.submitted_at ?? '-'}</td>
+                                            <td className="px-3 py-3 text-ink-700">
+                                                {schedule.submitted_at ?? '-'}
+                                            </td>
                                         </tr>
                                     ))
                                 )}

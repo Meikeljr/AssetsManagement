@@ -535,8 +535,9 @@ test('mutation export writes one item per row and respects active filters', func
         'mutasi-item_'.now()->format('Y-m-d').'.xlsx',
         function (ArrayExport $export) {
             return $export->headings === [
-                'No', 'Pengguna', 'Afiliasi', 'Item Group', 'Nama Item', 'Kode Item', 'Tanggal Mutasi',
-            ] && count($export->rows) === 2 && $export->rows[0][1] === 'Andi Pemegang' && $export->rows[1][1] === 'Andi Pemegang';
+                'No', 'No. Transaksi', 'Jenis', 'Tanggal Mutasi', 'Pengguna', 'Afiliasi',
+                'Item Group', 'Nama Item', 'Kode Item', 'Status Item', 'Dari Pengguna', 'Catatan',
+            ] && count($export->rows) === 2 && $export->rows[0][4] === 'Andi Pemegang' && $export->rows[1][4] === 'Andi Pemegang';
         }
     );
 

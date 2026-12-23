@@ -26,6 +26,13 @@ class LegacyDataImporter
     public const DEFAULT_VENDOR_FALLBACK = 'Tanpa Vendor';
 
     /**
+     * Peta sementara NIK dari file sumber ke id pengguna. NIK tidak disimpan di database.
+     *
+     * @var array<string, int>
+     */
+    private array $employeeIdBySourceNik = [];
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array{
      *     entities: array<string, array{source: int, created: int, updated: int, unchanged: int, processed: int, total: int, reconciled: bool}>,
@@ -41,6 +48,7 @@ class LegacyDataImporter
 
         return DB::transaction(function () use ($payload, $vendorFallback): array {
             $renamedVendors = 0;
+            $this->employeeIdBySourceNik = [];
 
             $entities = [];
             foreach ($this->masterModels() as $key => $modelClass) {
@@ -237,30 +245,39 @@ class LegacyDataImporter
         $affiliations = $this->codeMap(Affiliation::class);
         $locations = $this->codeMap(Location::class);
         $seenNik = [];
+        $seenNames = [];
 
         foreach ($rows as $index => $row) {
             $nik = trim((string) ($row['nik'] ?? ''));
             $name = trim((string) ($row['name'] ?? ''));
 
             if ($nik === '') {
-                throw new RuntimeException("employees[{$index}]: NIK wajib diisi.");
+                throw new RuntimeException("employees[{$index}]: NIK sumber wajib diisi untuk menghubungkan data mutasi.");
             }
             if ($name === '') {
                 throw new RuntimeException("employees[{$index}]: nama wajib diisi.");
             }
             if (isset($seenNik[$nik])) {
-                throw new RuntimeException("employees[{$index}]: NIK \"{$nik}\" duplikat di data sumber.");
+                throw new RuntimeException("employees[{$index}]: NIK sumber \"{$nik}\" duplikat di data sumber.");
+            }
+            if (isset($seenNames[$name])) {
+                throw new RuntimeException("employees[{$index}]: nama \"{$name}\" duplikat di data sumber. NIK tidak disimpan sehingga pengguna tidak dapat dibedakan.");
             }
             $seenNik[$nik] = true;
+            $seenNames[$name] = true;
+
+            $departmentId = $this->resolveOptionalCode($departments, $row, 'department_code', "employees[{$index}]");
+            $affiliationId = $this->resolveOptionalCode($affiliations, $row, 'affiliation_code', "employees[{$index}]");
+            $locationId = $this->resolveOptionalCode($locations, $row, 'location_code', "employees[{$index}]");
 
             /** @var Employee $employee */
-            $employee = Employee::query()->firstOrNew(['nik' => $nik]);
+            $employee = Employee::query()->firstOrNew(['name' => $name, 'affiliation_id' => $affiliationId]);
             $wasExisting = $employee->exists;
 
             $employee->name = $name;
-            $employee->department_id = $this->resolveOptionalCode($departments, $row, 'department_code', "employees[{$index}]");
-            $employee->affiliation_id = $this->resolveOptionalCode($affiliations, $row, 'affiliation_code', "employees[{$index}]");
-            $employee->location_id = $this->resolveOptionalCode($locations, $row, 'location_code', "employees[{$index}]");
+            $employee->department_id = $departmentId;
+            $employee->affiliation_id = $affiliationId;
+            $employee->location_id = $locationId;
 
             foreach (['phone', 'email'] as $field) {
                 if (array_key_exists($field, $row)) {
@@ -272,6 +289,7 @@ class LegacyDataImporter
             }
 
             $this->recordWrite($employee, $wasExisting, $counts);
+            $this->employeeIdBySourceNik[$nik] = $employee->id;
         }
 
         $this->finishCounts($counts, Employee::class);
@@ -448,7 +466,7 @@ class LegacyDataImporter
         }
 
         $items = Item::query()->pluck('id', 'code');
-        $employees = Employee::query()->get(['id', 'nik', 'affiliation_id'])->keyBy('nik');
+        $employees = Employee::query()->get(['id', 'affiliation_id'])->keyBy('id');
         $affiliations = $this->codeMap(Affiliation::class);
         $seenKeys = [];
 
@@ -475,9 +493,9 @@ class LegacyDataImporter
             }
 
             /** @var Employee|null $employee */
-            $employee = $employees->get($employeeNik);
+            $employee = $employees->get($this->employeeIdBySourceNik[$employeeNik] ?? 0);
             if ($employee === null) {
-                throw new RuntimeException("{$context}: pengguna dengan NIK \"{$employeeNik}\" tidak ditemukan.");
+                throw new RuntimeException("{$context}: pengguna dengan NIK sumber \"{$employeeNik}\" tidak ditemukan pada data employees.");
             }
 
             $key = $transactionNo.'|'.$itemCode.'|'.$type;
@@ -492,9 +510,9 @@ class LegacyDataImporter
 
             $fromEmployeeId = null;
             if (isset($row['from_employee_nik']) && trim((string) $row['from_employee_nik']) !== '') {
-                $fromEmployeeId = $employees->get(trim((string) $row['from_employee_nik']))?->id;
+                $fromEmployeeId = $this->employeeIdBySourceNik[trim((string) $row['from_employee_nik'])] ?? null;
                 if ($fromEmployeeId === null) {
-                    throw new RuntimeException("{$context}: from_employee_nik \"{$row['from_employee_nik']}\" tidak ditemukan.");
+                    throw new RuntimeException("{$context}: from_employee_nik \"{$row['from_employee_nik']}\" tidak ditemukan pada data employees.");
                 }
             }
 

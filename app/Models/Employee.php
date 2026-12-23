@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['nik', 'name', 'department_id', 'affiliation_id', 'location_id', 'phone', 'email', 'is_active'])]
+#[Fillable(['name', 'department_id', 'affiliation_id', 'location_id', 'phone', 'email', 'is_active'])]
 class Employee extends Model
 {
     use Auditable, HasFactory;

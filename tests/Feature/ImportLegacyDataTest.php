@@ -136,15 +136,14 @@ test('imports legacy data, normalizes NO NAME vendors, preserves codes and QR, a
     expect($output)->not->toContain('MISMATCH');
     expect($output)->toContain('2 baris vendor "NO NAME" dirapikan menjadi "Tanpa Vendor".');
 
-    // Master codes and NIK are preserved, employees retain their master relations.
+    // Master codes are preserved, and employees retain their master relations.
     expect(Department::query()->where('code', 'DEP-IT')->value('name'))->toBe('Information Technology');
     expect(Affiliation::query()->where('code', 'AFF-MNK')->exists())->toBeTrue();
 
-    $employee = Employee::query()->where('nik', '32010001')->firstOrFail();
-    expect($employee->name)->toBe('Andi Wijaya');
+    $employee = Employee::query()->where('name', 'Andi Wijaya')->firstOrFail();
     expect($employee->department_id)->toBe(Department::query()->where('code', 'DEP-IT')->value('id'));
     expect($employee->affiliation_id)->toBe(Affiliation::query()->where('code', 'AFF-MNK')->value('id'));
-    expect(Employee::query()->where('nik', '32010002')->firstOrFail()->is_active)->toBeFalse();
+    expect(Employee::query()->where('name', 'Budi Nonaktif')->firstOrFail()->is_active)->toBeFalse();
 
     // Vendor "NO NAME" variants are merged into one tidy fallback vendor.
     $fallback = Vendor::query()->where('name', 'Tanpa Vendor')->firstOrFail();

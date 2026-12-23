@@ -77,7 +77,7 @@ class ItemController extends Controller
     {
         $rows = [];
         $this->filteredQuery($request)
-            ->with(['itemGroup', 'vendor', 'color'])
+            ->with(['itemGroup', 'vendor', 'color', 'activeMutation.employee'])
             ->get()
             ->each(function (Item $item, int $index) use (&$rows): void {
                 $rows[] = [
@@ -86,19 +86,24 @@ class ItemController extends Controller
                     $item->name,
                     $item->itemGroup?->name,
                     $item->purchase_date->format('d F Y'),
+                    $item->price !== null ? (float) $item->price : '',
                     $item->color?->name,
                     $item->specification,
                     $item->vendor?->name,
-                    $item->price !== null ? (float) $item->price : '',
                     $item->quality,
                     $item->displayStatus(),
+                    $item->activeMutation?->employee?->name,
+                    $item->qr_generated_at !== null ? 'Ya' : 'Tidak',
+                    $item->disposed_at?->format('d F Y'),
+                    $item->disposal_reason,
                 ];
             });
 
         return Excel::download(
             new ArrayExport([
-                'No', 'Kode Item', 'Item', 'Item Group', 'Tanggal Pembelian', 'Warna',
-                'Spesifikasi', 'Vendor', 'Harga', 'Kualitas', 'Status',
+                'No', 'Kode Item', 'Item', 'Item Group', 'Tanggal Pembelian', 'Harga', 'Warna',
+                'Spesifikasi', 'Vendor', 'Kualitas', 'Status', 'Pemegang', 'QR Dibuat',
+                'Tanggal Pemusnahan', 'Alasan Pemusnahan',
             ], $rows),
             'penambahan-item_'.now()->format('Y-m-d').'.xlsx'
         );

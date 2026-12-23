@@ -8,6 +8,6 @@ void fetch(health().url, { headers: { Accept: 'application/json' } }).catch(() =
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     progress: {
-        color: '#4B5563',
+        color: '#b84516',
     },
 });

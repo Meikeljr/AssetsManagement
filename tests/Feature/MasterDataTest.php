@@ -199,7 +199,6 @@ test('admin can manage employees', function () {
     $location = Location::factory()->create();
 
     $payload = [
-        'nik' => 'EMP-T01',
         'name' => 'Karyawan Baru',
         'department_id' => $department->id,
         'affiliation_id' => $affiliation->id,
@@ -213,7 +212,7 @@ test('admin can manage employees', function () {
         ->post(route('employees.store'), $payload)
         ->assertSessionHasNoErrors();
 
-    $employee = Employee::query()->where('nik', 'EMP-T01')->firstOrFail();
+    $employee = Employee::query()->where('email', 'karyawan@example.test')->firstOrFail();
     expect($employee->name)->toBe('Karyawan Baru');
 
     $this->actingAs($this->admin)
@@ -254,7 +253,6 @@ test('employee holding assets cannot be deactivated or deleted', function () {
 
     $this->actingAs($this->admin)
         ->put(route('employees.update', $employee), [
-            'nik' => $employee->nik,
             'name' => $employee->name,
             'department_id' => $employee->department_id,
             'affiliation_id' => $employee->affiliation_id,

@@ -51,7 +51,6 @@ class MaintenanceRecordController extends Controller
                 'id' => $schedule->id,
                 'employee' => [
                     'name' => $schedule->employee?->name,
-                    'nik' => $schedule->employee?->nik,
                 ],
                 'location' => $schedule->employee?->location?->name,
                 'department' => $schedule->employee?->department?->name,

@@ -83,7 +83,7 @@ class ImportLegacyData extends Command
             return self::FAILURE;
         }
 
-        $this->info('Import selesai. Kode item, kode master, NIK, dan status QR dipertahankan.');
+        $this->info('Import selesai. Kode item, kode master, dan status QR dipertahankan.');
 
         return self::SUCCESS;
     }

@@ -285,8 +285,9 @@ test('item export follows active filters and uses the required columns', functio
         'penambahan-item_'.now()->format('Y-m-d').'.xlsx',
         function (ArrayExport $export) {
             return $export->headings === [
-                'No', 'Kode Item', 'Item', 'Item Group', 'Tanggal Pembelian', 'Warna',
-                'Spesifikasi', 'Vendor', 'Harga', 'Kualitas', 'Status',
+                'No', 'Kode Item', 'Item', 'Item Group', 'Tanggal Pembelian', 'Harga', 'Warna',
+                'Spesifikasi', 'Vendor', 'Kualitas', 'Status', 'Pemegang', 'QR Dibuat',
+                'Tanggal Pemusnahan', 'Alasan Pemusnahan',
             ] && count($export->rows) === 1 && $export->rows[0][1] === 'ITM-F1';
         }
     );

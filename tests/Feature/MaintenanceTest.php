@@ -763,9 +763,9 @@ test('realization detail returns JSON with checklist results and exported file f
         'realisasi-maintenance_'.now()->format('Y-m-d').'.xlsx',
         function (ArrayExport $export) {
             return $export->headings === [
-                'Pengguna', 'Lokasi', 'Aset', 'Tanggal Rencana', 'Tanggal Realisasi',
-                'Teknisi', 'Status', 'Ketepatan Waktu',
-            ] && count($export->rows) === 1 && $export->rows[0][6] === 'Selesai' && $export->rows[0][7] === 'Terlambat';
+                'No', 'Pengguna', 'Lokasi', 'Departemen', 'Aset', 'Kode Aset', 'Tanggal Rencana',
+                'Tanggal Realisasi', 'Teknisi', 'Status', 'Ketepatan Waktu',
+            ] && count($export->rows) === 1 && $export->rows[0][9] === 'Selesai' && $export->rows[0][10] === 'Terlambat';
         }
     );
 });

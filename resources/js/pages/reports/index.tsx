@@ -1,10 +1,17 @@
 import { router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import AppLayout, { ExportButton } from '@/components/app-layout';
-import { DataTable, type Column } from '@/components/data-table';
-import { Button, inputClass } from '@/components/ui';
-import { buildQuery, formatRupiah } from '@/lib/format';
-import { exportMethod as reportExport, index as reportIndex } from '@/routes/reports';
+import {
+    DataTable,
+    DateRangeFilter,
+    type Column,
+} from '@/components/data-table';
+import { inputClass } from '@/components/ui';
+import { buildQuery, formatRupiah, withQuery } from '@/lib/format';
+import {
+    exportMethod as reportExport,
+    index as reportIndex,
+} from '@/routes/reports';
 import type { Paginated } from '@/types';
 
 type ReportColumn = { key: string; label: string; sortable?: boolean };
@@ -29,7 +36,15 @@ type Props = {
     canExport: boolean;
 };
 
-export default function ReportsIndex({ type, label, columns, rows, filters, reportTypes, canExport }: Props) {
+export default function ReportsIndex({
+    type,
+    label,
+    columns,
+    rows,
+    filters,
+    reportTypes,
+    canExport,
+}: Props) {
     const [dates, setDates] = useState({
         start: filters.start ?? '',
         end: filters.end ?? '',
@@ -48,7 +63,7 @@ export default function ReportsIndex({ type, label, columns, rows, filters, repo
         );
     };
 
-    const applyDates = (event: FormEvent) => {
+    const applyDates = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         router.get(
             reportIndex(type).url,
@@ -65,11 +80,16 @@ export default function ReportsIndex({ type, label, columns, rows, filters, repo
         key: column.key,
         label: column.label,
         sortable: column.sortable,
-        className: column.key === 'assets' || column.key === 'notes' || column.key === 'holders' ? 'max-w-xs' : undefined,
+        className:
+            column.key === 'assets' ||
+            column.key === 'notes' ||
+            column.key === 'holders'
+                ? 'max-w-xs'
+                : undefined,
         render: (row) => {
             const value = row[column.key];
             if (value === null || value === undefined || value === '') {
-                return <span className="text-slate-400">-</span>;
+                return <span className="text-ink-500">-</span>;
             }
             if (column.key === 'total_value') {
                 return formatRupiah(value as number);
@@ -77,17 +97,26 @@ export default function ReportsIndex({ type, label, columns, rows, filters, repo
             if (typeof value === 'number') {
                 return value.toLocaleString('id-ID');
             }
-            if (column.key === 'assets' || column.key === 'notes' || column.key === 'holders') {
-                return <span className="block max-w-xs truncate" title={String(value)}>{String(value)}</span>;
+            if (
+                column.key === 'assets' ||
+                column.key === 'notes' ||
+                column.key === 'holders'
+            ) {
+                return (
+                    <span
+                        className="block max-w-xs truncate"
+                        title={String(value)}
+                    >
+                        {String(value)}
+                    </span>
+                );
             }
 
             return String(value);
         },
     }));
 
-    const exportParams = buildQuery(filters);
-    const exportQuery = new URLSearchParams(Object.entries(exportParams).map(([key, value]) => [key, String(value)])).toString();
-    const exportHref = exportQuery === '' ? reportExport({ type }).url : `${reportExport({ type }).url}?${exportQuery}`;
+    const exportHref = withQuery(reportExport({ type }).url, filters);
 
     return (
         <AppLayout
@@ -104,38 +133,48 @@ export default function ReportsIndex({ type, label, columns, rows, filters, repo
                 emptyMessage="Tidak ada data pada filter ini."
                 extraFilters={
                     <>
-                        <select
-                            aria-label="Jenis report"
-                            className={`${inputClass} w-auto max-w-56 py-2`}
-                            value={type}
-                            onChange={(event) => switchType(event.target.value)}
-                        >
-                            {reportTypes.map((report) => (
-                                <option key={report.value} value={report.value}>
-                                    {report.label}
-                                </option>
-                            ))}
-                        </select>
-                        <form onSubmit={applyDates} className="flex flex-wrap items-center gap-1.5">
-                            <input
-                                type="date"
-                                aria-label="Tanggal mulai"
-                                value={dates.start}
-                                onChange={(event) => setDates((prev) => ({ ...prev, start: event.target.value }))}
-                                className={`${inputClass} w-auto py-1.5`}
-                            />
-                            <span className="text-xs text-slate-400">s/d</span>
-                            <input
-                                type="date"
-                                aria-label="Tanggal akhir"
-                                value={dates.end}
-                                onChange={(event) => setDates((prev) => ({ ...prev, end: event.target.value }))}
-                                className={`${inputClass} w-auto py-1.5`}
-                            />
-                            <Button type="submit" variant="secondary" className="py-1.5 text-xs">
-                                Terapkan
-                            </Button>
-                        </form>
+                        <label className="flex w-full flex-col gap-1.5">
+                            <span className="text-sm font-medium text-ink-800">
+                                Jenis report
+                            </span>
+                            <select
+                                className={`${inputClass} h-9 min-h-9 rounded-lg border-ink-200 px-3 text-sm`}
+                                value={type}
+                                onChange={(event) =>
+                                    switchType(event.target.value)
+                                }
+                            >
+                                {reportTypes.map((report) => (
+                                    <option
+                                        key={report.value}
+                                        value={report.value}
+                                    >
+                                        {report.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <DateRangeFilter
+                            startLabel="Tanggal mulai"
+                            endLabel="Tanggal akhir"
+                            startFilterKey="start"
+                            endFilterKey="end"
+                            startValue={dates.start}
+                            endValue={dates.end}
+                            onStartChange={(value) =>
+                                setDates((previous) => ({
+                                    ...previous,
+                                    start: value,
+                                }))
+                            }
+                            onEndChange={(value) =>
+                                setDates((previous) => ({
+                                    ...previous,
+                                    end: value,
+                                }))
+                            }
+                            onSubmit={applyDates}
+                        />
                     </>
                 }
             />

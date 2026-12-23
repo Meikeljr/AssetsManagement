@@ -141,24 +141,23 @@ class DatabaseSeeder extends Seeder
     private function seedEmployees(array $departments, array $locations, array $affiliations): array
     {
         $rows = [
-            ['EMP001', 'Andi Wijaya', 'IT', 'SLA', 'MNK-SL', '081200000001'],
-            ['EMP002', 'Budi Santoso', 'IT', 'SLA', 'MNK-SL', '081200000002'],
-            ['EMP003', 'Citra Lestari', 'FIN', 'SLA', 'MNK-SL', '081200000003'],
-            ['EMP004', 'Dewi Kartika', 'HR', 'MNB', 'MNK-SL', '081200000004'],
-            ['EMP005', 'Eko Prasetyo', 'OPS', 'MNB', 'MNK-SL', '081200000005'],
-            ['EMP006', 'Fitriani', 'FIN', 'JKT', 'MNK-JK', '081200000006'],
-            ['EMP007', 'Gilang Ramadhan', 'OPS', 'SLA', 'NSE', '081200000007'],
-            ['EMP008', 'Hesti Purwanti', 'HR', 'JKT', 'MNK-JK', '081200000008'],
-            ['EMP009', 'Indra Kusuma', 'IT', 'MNB', 'NSE', '081200000009'],
-            ['EMP010', 'Joko Susilo', 'OPS', 'SLA', 'MNK-SL', '081200000010'],
-            ['EMP011', 'Kartini Rahayu', 'FIN', 'MNB', 'MNK-SL', '081200000011'],
-            ['EMP012', 'Lukman Hakim', 'IT', 'JKT', 'MNK-JK', '081200000012'],
+            ['Andi Wijaya', 'IT', 'SLA', 'MNK-SL', '081200000001'],
+            ['Budi Santoso', 'IT', 'SLA', 'MNK-SL', '081200000002'],
+            ['Citra Lestari', 'FIN', 'SLA', 'MNK-SL', '081200000003'],
+            ['Dewi Kartika', 'HR', 'MNB', 'MNK-SL', '081200000004'],
+            ['Eko Prasetyo', 'OPS', 'MNB', 'MNK-SL', '081200000005'],
+            ['Fitriani', 'FIN', 'JKT', 'MNK-JK', '081200000006'],
+            ['Gilang Ramadhan', 'OPS', 'SLA', 'NSE', '081200000007'],
+            ['Hesti Purwanti', 'HR', 'JKT', 'MNK-JK', '081200000008'],
+            ['Indra Kusuma', 'IT', 'MNB', 'NSE', '081200000009'],
+            ['Joko Susilo', 'OPS', 'SLA', 'MNK-SL', '081200000010'],
+            ['Kartini Rahayu', 'FIN', 'MNB', 'MNK-SL', '081200000011'],
+            ['Lukman Hakim', 'IT', 'JKT', 'MNK-JK', '081200000012'],
         ];
 
         $employees = [];
-        foreach ($rows as [$nik, $name, $dept, $loc, $aff, $phone]) {
+        foreach ($rows as [$name, $dept, $loc, $aff, $phone]) {
             $employees[] = Employee::query()->create([
-                'nik' => $nik,
                 'name' => $name,
                 'department_id' => $departments[$dept]->id,
                 'location_id' => $locations[$loc]->id,

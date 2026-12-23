@@ -13,7 +13,7 @@ import { index as schedulesIndex } from '@/routes/maintenance/schedules';
 import { index as masterIndex } from '@/routes/master';
 import { index as mutationsIndex } from '@/routes/mutations';
 import { index as reportsIndex } from '@/routes/reports';
-import { Button, Field, inputClass } from '@/components/ui';
+import { buttonClass, Field, inputClass } from '@/components/ui';
 import { FormModal } from '@/components/modal';
 import { cn } from '@/lib/utils';
 import type { AuthAccount, Flash } from '@/types';
@@ -29,7 +29,13 @@ type MenuGroup = { label: string; icon: IconName; href?: string; items?: MenuLin
 
 type IconName = 'dashboard' | 'grid' | 'swap' | 'chart' | 'database' | 'wrench';
 
-function NavIcon({ name, className = 'h-4 w-4' }: { name: IconName; className?: string }): ReactNode {
+function NavIcon({
+    name,
+    className = 'h-4 w-4',
+}: {
+    name: IconName;
+    className?: string;
+}): ReactNode {
     const paths: Record<IconName, ReactNode> = {
         dashboard: (
             <>
@@ -76,10 +82,36 @@ function NavIcon({ name, className = 'h-4 w-4' }: { name: IconName; className?: 
     };
 
     return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={className}
+            aria-hidden="true"
+        >
             {paths[name]}
         </svg>
     );
+}
+
+function isLinkActive(currentUrl: string, href: string): boolean {
+    const [currentPath, currentQuery = ''] = currentUrl.split('?');
+    const [hrefPath, hrefQuery = ''] = href.split('?');
+
+    if (hrefQuery !== '') {
+        const currentParams = new URLSearchParams(currentQuery);
+        const hrefParams = new URLSearchParams(hrefQuery);
+
+        return (
+            currentPath === hrefPath &&
+            [...hrefParams.entries()].every(([key, value]) => currentParams.get(key) === value)
+        );
+    }
+
+    return currentPath === hrefPath || currentPath.startsWith(`${hrefPath}/`);
 }
 
 export default function AppLayout({
@@ -97,7 +129,6 @@ export default function AppLayout({
     const { appName, auth, flash } = page.props;
     const account = auth.account;
     const can = account?.can ?? {};
-    const role = account?.role;
     const url = page.url;
     const [openMenu, setOpenMenu] = useState<string | null>(null);
     const [accountOpen, setAccountOpen] = useState(false);
@@ -124,6 +155,19 @@ export default function AppLayout({
         document.addEventListener('mousedown', handler);
 
         return () => document.removeEventListener('mousedown', handler);
+    }, []);
+
+    useEffect(() => {
+        const handler = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setAccountOpen(false);
+                setOpenMenu(null);
+                setMobileNav(false);
+            }
+        };
+        document.addEventListener('keydown', handler);
+
+        return () => document.removeEventListener('keydown', handler);
     }, []);
 
     const allMenus: MenuGroup[] = [
@@ -165,7 +209,9 @@ export default function AppLayout({
                 { label: 'Afiliasi', href: masterIndex('affiliations').url },
                 { label: 'Departemen', href: masterIndex('departments').url },
                 { label: 'Lokasi', href: masterIndex('locations').url },
-                ...(can.manage_accounts ? [{ label: 'Akun Login', href: accountsIndex().url }] : []),
+                ...(can.manage_accounts
+                    ? [{ label: 'Akun Login', href: accountsIndex().url }]
+                    : []),
             ],
         });
     }
@@ -189,22 +235,10 @@ export default function AppLayout({
 
     const active = (group: MenuGroup): boolean => {
         if (group.href) {
-            if (group.href === '/dashboard') {
-                return url.startsWith('/dashboard');
-            }
-
-            return url.startsWith(group.href);
+            return isLinkActive(url, group.href);
         }
 
-        return (group.items ?? []).some((item) => {
-            const base = item.href.split('?')[0];
-
-            if (base === '/items' || base === '/mutations' || base === '/reports') {
-                return url.startsWith(base);
-            }
-
-            return url.startsWith(base);
-        });
+        return (group.items ?? []).some((item) => isLinkActive(url, item.href));
     };
 
     const handleLogout = () => {
@@ -212,51 +246,80 @@ export default function AppLayout({
     };
 
     return (
-        <div className="flex min-h-screen flex-col bg-slate-100 text-slate-800">
+        <div className="flex min-h-screen flex-col bg-paper-100 text-ink-900">
             <Head title={title} />
-            <header className="bg-slate-900 text-white">
-                <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4">
-                    <Link href={dashboard().url} className="flex items-center gap-2.5">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold">
+            <a
+                href="#konten-utama"
+                className="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-semibold text-ink-900 focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+            >
+                Lewati ke konten
+            </a>
+            <header className="bg-ink-950 text-paper-50 print:hidden">
+                <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
+                    <Link
+                        href={dashboard().url}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-1 md:flex-none"
+                    >
+                        <span
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ember-500 text-sm font-semibold text-ink-950"
+                            aria-hidden="true"
+                        >
                             IT
                         </span>
-                        <span className="text-lg font-semibold tracking-wide">{appName}</span>
+                        <span className="truncate text-base font-semibold">{appName}</span>
                     </Link>
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            className="rounded-lg p-2 text-slate-200 hover:bg-slate-800 md:hidden"
-                            onClick={() => setMobileNav((value) => !value)}
-                            aria-label="Menu"
-                        >
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
-                                <path d="M4 6h16M4 12h16M4 18h16" />
-                            </svg>
-                        </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
                         {account && (
                             <div className="relative" ref={accountRef}>
                                 <button
                                     type="button"
                                     onClick={() => setAccountOpen((value) => !value)}
-                                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-800"
+                                    aria-expanded={accountOpen}
+                                    aria-controls="account-menu"
+                                    aria-label={`Buka menu akun ${account.username}`}
+                                    className="flex min-h-11 items-center gap-2 rounded-md px-1.5 text-sm transition-colors hover:bg-white/10 sm:px-2"
                                 >
-                                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-700 text-xs font-semibold uppercase">
-                                        {account.username.slice(0, 2)}
+                                    <span
+                                        className="flex h-9 w-9 items-center justify-center rounded-md border border-white/15 bg-ink-800 text-xs font-semibold text-paper-100"
+                                        aria-hidden="true"
+                                    >
+                                        {account.username.slice(0, 2).toUpperCase()}
                                     </span>
                                     <span className="hidden text-left sm:block">
-                                        <span className="block leading-tight font-medium">{account.username}</span>
-                                        <span className="block text-xs leading-tight text-slate-400">{account.role_label}</span>
+                                        <span className="block leading-tight font-medium">
+                                            {account.username}
+                                        </span>
+                                        <span className="block text-xs leading-tight text-paper-300">
+                                            {account.role_label}
+                                        </span>
                                     </span>
-                                    <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 text-slate-400">
+                                    <svg
+                                        viewBox="0 0 20 20"
+                                        fill="currentColor"
+                                        className={cn(
+                                            'h-4 w-4 text-paper-300 transition-transform',
+                                            accountOpen && 'rotate-180',
+                                        )}
+                                        aria-hidden="true"
+                                    >
                                         <path d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.06l3.71-3.83a.75.75 0 1 1 1.08 1.04l-4.25 4.39a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" />
                                     </svg>
                                 </button>
                                 {accountOpen && (
-                                    <div className="absolute right-0 z-50 mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 text-slate-700 shadow-lg">
-                                        <div className="border-b border-slate-100 px-3 py-2">
-                                            <p className="text-sm font-semibold text-slate-800">{account.username}</p>
-                                            <p className="truncate text-xs text-slate-500">{account.email}</p>
-                                            <p className="mt-1 text-xs text-blue-600">{account.role_label}</p>
+                                    <div
+                                        id="account-menu"
+                                        className="absolute right-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-ink-200 bg-white p-1.5 text-ink-800 shadow-lg"
+                                    >
+                                        <div className="border-b border-ink-100 px-2.5 py-2">
+                                            <p className="text-sm font-semibold text-ink-950">
+                                                {account.username}
+                                            </p>
+                                            <p className="truncate text-xs text-ink-600">
+                                                {account.email}
+                                            </p>
+                                            <p className="mt-1 text-xs font-medium text-ember-700">
+                                                {account.role_label}
+                                            </p>
                                         </div>
                                         <button
                                             type="button"
@@ -264,14 +327,14 @@ export default function AppLayout({
                                                 setAccountOpen(false);
                                                 setPasswordOpen(true);
                                             }}
-                                            className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
+                                            className="flex min-h-11 w-full items-center rounded-md px-2.5 text-left text-sm text-ink-800 transition-colors hover:bg-paper-100"
                                         >
                                             Ganti Password
                                         </button>
                                         <button
                                             type="button"
                                             onClick={handleLogout}
-                                            className="block w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                                            className="flex min-h-11 w-full items-center rounded-md px-2.5 text-left text-sm font-medium text-clay-700 transition-colors hover:bg-clay-50"
                                         >
                                             Logout
                                         </button>
@@ -279,13 +342,46 @@ export default function AppLayout({
                                 )}
                             </div>
                         )}
+                        <button
+                            type="button"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-paper-50 transition-colors hover:bg-white/10 md:hidden"
+                            onClick={() => setMobileNav((value) => !value)}
+                            aria-label={mobileNav ? 'Tutup navigasi' : 'Buka navigasi'}
+                            aria-expanded={mobileNav}
+                            aria-controls="primary-navigation"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                className="h-5 w-5"
+                                aria-hidden="true"
+                            >
+                                {mobileNav ? (
+                                    <path d="M6 6l12 12M18 6 6 18" />
+                                ) : (
+                                    <path d="M4 7h16M4 12h16M4 17h16" />
+                                )}
+                            </svg>
+                        </button>
                     </div>
                 </div>
             </header>
 
-            <nav className="sticky top-0 z-40 border-b border-slate-200 bg-white shadow-sm" ref={navRef}>
-                <div className={cn('mx-auto max-w-[1440px] px-4', mobileNav ? 'block' : 'hidden md:block')}>
-                    <div className="flex flex-col py-1 md:flex-row md:flex-wrap md:items-center md:gap-0.5">
+            <nav
+                id="primary-navigation"
+                aria-label="Navigasi utama"
+                className="sticky top-0 z-40 border-b border-ink-200 bg-white print:hidden"
+            >
+                <div className="mx-auto max-w-[1440px] px-4 sm:px-6" ref={navRef}>
+                    <div
+                        className={cn(
+                            'flex-col gap-1 py-2 md:flex-row md:flex-wrap md:items-center',
+                            mobileNav ? 'flex' : 'hidden md:flex',
+                        )}
+                    >
                         {menus.map((group) => {
                             const isActive = active(group);
                             if (group.href) {
@@ -293,9 +389,12 @@ export default function AppLayout({
                                     <Link
                                         key={group.label}
                                         href={group.href}
+                                        aria-current={isActive ? 'page' : undefined}
                                         className={cn(
-                                            'flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition',
-                                            isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                                            'flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
+                                            isActive
+                                                ? 'bg-paper-100 text-ink-950'
+                                                : 'text-ink-700 hover:bg-paper-50 hover:text-ink-950',
                                         )}
                                     >
                                         <NavIcon name={group.icon} />
@@ -305,39 +404,66 @@ export default function AppLayout({
                             }
 
                             const open = openMenu === group.label;
+                            const menuId = `nav-${group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
                             return (
                                 <div key={group.label} className="relative">
                                     <button
                                         type="button"
-                                        onClick={() => setOpenMenu(open ? null : group.label)}
+                                        onClick={() =>
+                                            setOpenMenu(open ? null : group.label)
+                                        }
+                                        aria-expanded={open}
+                                        aria-controls={menuId}
                                         className={cn(
-                                            'flex w-full items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition md:w-auto',
-                                            isActive || open ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                                            'flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 text-sm font-medium transition-colors md:w-auto',
+                                            isActive || open
+                                                ? 'bg-paper-100 text-ink-950'
+                                                : 'text-ink-700 hover:bg-paper-50 hover:text-ink-950',
                                         )}
                                     >
-                                        <NavIcon name={group.icon} />
-                                        {group.label}
-                                        <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
+                                        <span className="flex items-center gap-2">
+                                            <NavIcon name={group.icon} />
+                                            {group.label}
+                                        </span>
+                                        <svg
+                                            viewBox="0 0 20 20"
+                                            fill="currentColor"
+                                            className={cn(
+                                                'h-4 w-4 transition-transform',
+                                                open && 'rotate-180',
+                                            )}
+                                            aria-hidden="true"
+                                        >
                                             <path d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.06l3.71-3.83a.75.75 0 1 1 1.08 1.04l-4.25 4.39a.75.75 0 0 1-1.08 0L5.21 8.27a.75.75 0 0 1 .02-1.06Z" />
                                         </svg>
                                     </button>
                                     {open && (
-                                        <div className="absolute left-0 z-50 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg md:left-0">
-                                            {(group.items ?? []).map((item) => (
-                                                <Link
-                                                    key={item.href}
-                                                    href={item.href}
-                                                    className={cn(
-                                                        'block px-3 py-2 text-sm hover:bg-slate-50',
-                                                        url === item.href || url.startsWith(item.href.split('?')[0]) && item.href.includes('type=')
-                                                            ? 'bg-blue-50 font-medium text-blue-700'
-                                                            : 'text-slate-600',
-                                                    )}
-                                                >
-                                                    {item.label}
-                                                </Link>
-                                            ))}
+                                        <div
+                                            id={menuId}
+                                            className="relative mt-1 rounded-lg border border-ink-200 bg-white p-1.5 shadow-lg md:absolute md:top-full md:left-0 md:z-50 md:w-60"
+                                        >
+                                            {(group.items ?? []).map((item) => {
+                                                const itemActive = isLinkActive(url, item.href);
+
+                                                return (
+                                                    <Link
+                                                        key={item.href}
+                                                        href={item.href}
+                                                        aria-current={
+                                                            itemActive ? 'page' : undefined
+                                                        }
+                                                        className={cn(
+                                                            'flex min-h-11 items-center rounded-md px-3 text-sm transition-colors',
+                                                            itemActive
+                                                                ? 'bg-ember-50 font-semibold text-ember-800'
+                                                                : 'text-ink-700 hover:bg-paper-50 hover:text-ink-950',
+                                                        )}
+                                                    >
+                                                        {item.label}
+                                                    </Link>
+                                                );
+                                            })}
                                         </div>
                                     )}
                                 </div>
@@ -347,42 +473,74 @@ export default function AppLayout({
                 </div>
             </nav>
 
-            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5">
+            <main
+                id="konten-utama"
+                tabIndex={-1}
+                className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 print:max-w-none print:p-0"
+            >
                 {flash?.success && (
-                    <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                    <div
+                        role="status"
+                        className="mb-4 rounded-lg border border-moss-200 bg-moss-50 px-4 py-3 text-sm text-moss-800 print:hidden"
+                    >
                         {flash.success}
                     </div>
                 )}
                 {flash?.error && (
-                    <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <div
+                        role="alert"
+                        className="mb-4 rounded-lg border border-clay-200 bg-clay-50 px-4 py-3 text-sm text-clay-800 print:hidden"
+                    >
                         {flash.error}
                     </div>
                 )}
 
-                <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-                    <div>
-                        <nav className="mb-1 flex flex-wrap items-center gap-1 text-xs text-slate-500">
-                            <Link href={dashboard().url} className="hover:text-blue-600">
+                <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end print:hidden">
+                    <div className="min-w-0">
+                        <nav
+                            aria-label="Breadcrumb"
+                            className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-ink-600"
+                        >
+                            <Link
+                                href={dashboard().url}
+                                className="rounded-sm transition-colors hover:text-ink-950 hover:underline"
+                            >
                                 Home
                             </Link>
-                            {breadcrumb.map((crumb) => (
-                                <span key={crumb} className="flex items-center gap-1">
-                                    <span>/</span>
+                            {breadcrumb.map((crumb, index) => (
+                                <span
+                                    key={`${crumb}-${index}`}
+                                    className="flex items-center gap-1.5"
+                                >
+                                    <span aria-hidden="true">/</span>
                                     <span>{crumb}</span>
                                 </span>
                             ))}
-                            <span>/</span>
-                            <span className="font-medium text-slate-700">{title}</span>
+                            <span className="flex items-center gap-1.5">
+                                <span aria-hidden="true">/</span>
+                                <span
+                                    aria-current="page"
+                                    className="font-medium text-ink-800"
+                                >
+                                    {title}
+                                </span>
+                            </span>
                         </nav>
-                        <h1 className="text-2xl font-bold text-slate-800">{title}</h1>
+                        <div className="border-l-[3px] border-ember-600 pl-3">
+                            <h1 className="text-2xl leading-tight font-semibold text-ink-950 sm:text-[1.75rem]">
+                                {title}
+                            </h1>
+                        </div>
                     </div>
-                    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+                    {actions && (
+                        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+                    )}
                 </div>
 
                 {children}
             </main>
 
-            <footer className="border-t border-slate-200 bg-white py-3 text-center text-xs text-slate-500">
+            <footer className="border-t border-ink-200 bg-white py-4 text-center text-xs text-ink-600 print:hidden">
                 {appName} &copy; {new Date().getFullYear()}
             </footer>
 
@@ -410,7 +568,14 @@ function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => 
     };
 
     return (
-        <FormModal open={open} title="Ganti Password" onClose={onClose} onSubmit={submit} processing={form.processing} submitLabel="Simpan Password">
+        <FormModal
+            open={open}
+            title="Ganti Password"
+            onClose={onClose}
+            onSubmit={submit}
+            processing={form.processing}
+            submitLabel="Simpan Password"
+        >
             <Field label="Password Saat Ini" required error={form.errors.current_password}>
                 <input
                     type="password"
@@ -420,7 +585,12 @@ function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => 
                     autoComplete="current-password"
                 />
             </Field>
-            <Field label="Password Baru" required error={form.errors.password} hint="Minimal 8 karakter.">
+            <Field
+                label="Password Baru"
+                required
+                error={form.errors.password}
+                hint="Minimal 8 karakter."
+            >
                 <input
                     type="password"
                     className={inputClass}
@@ -429,12 +599,18 @@ function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => 
                     autoComplete="new-password"
                 />
             </Field>
-            <Field label="Konfirmasi Password Baru" required error={form.errors.password_confirmation}>
+            <Field
+                label="Konfirmasi Password Baru"
+                required
+                error={form.errors.password_confirmation}
+            >
                 <input
                     type="password"
                     className={inputClass}
                     value={form.data.password_confirmation}
-                    onChange={(event) => form.setData('password_confirmation', event.target.value)}
+                    onChange={(event) =>
+                        form.setData('password_confirmation', event.target.value)
+                    }
                     autoComplete="new-password"
                 />
             </Field>
@@ -442,14 +618,29 @@ function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => 
     );
 }
 
-export function ExportButton({ href, label = 'Export XLSX' }: { href: string; label?: string }): ReactNode {
+export function ExportButton({
+    href,
+    label = 'Export XLSX',
+}: {
+    href: string;
+    label?: string;
+}): ReactNode {
     return (
-        <Button variant="secondary" onClick={() => window.location.assign(href)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+        <a href={href} className={buttonClass('secondary')}>
+            <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4"
+                aria-hidden="true"
+            >
                 <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
             </svg>
             {label}
-        </Button>
+        </a>
     );
 }
 

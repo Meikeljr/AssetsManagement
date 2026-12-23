@@ -132,6 +132,26 @@ test('report exports are allowed for admin and viewer but forbidden for technici
     }
 });
 
+test('report export includes every filtered row with a number column', function () {
+    Excel::fake();
+
+    ItemGroup::factory()->count(12)->create();
+
+    $this->actingAs($this->admin)
+        ->get(route('reports.export', ['type' => 'item', 'per_page' => 10]))
+        ->assertOk();
+
+    Excel::assertDownloaded(
+        'report-item_'.now()->format('Y-m-d').'.xlsx',
+        function (ArrayExport $export) {
+            return $export->headings[0] === 'No'
+                && count($export->rows) === 13
+                && $export->rows[0][0] === 1
+                && $export->rows[12][0] === 13;
+        }
+    );
+});
+
 test('report by item, category and vendor compute counts and values', function () {
     $this->actingAs($this->viewer)
         ->get(route('reports.index', ['type' => 'item', 'search' => 'ThinkPad Group']))
@@ -213,7 +233,7 @@ test('purchase date range filters item reports and exports', function () {
 
     Excel::assertDownloaded(
         'report-item_'.now()->format('Y-m-d').'.xlsx',
-        fn (ArrayExport $export) => count($export->rows) === 1 && (int) $export->rows[0][3] === 3 && (int) $export->rows[0][4] === 0
+        fn (ArrayExport $export) => count($export->rows) === 1 && (int) $export->rows[0][4] === 3 && (int) $export->rows[0][5] === 0
     );
 });
 
@@ -285,9 +305,9 @@ test('history export contains the same filtered rows as the page', function () {
         'report-history-item_'.now()->format('Y-m-d').'.xlsx',
         function (ArrayExport $export) {
             return $export->headings === [
-                'Tanggal', 'No. Transaksi', 'Item Group', 'Nama Item', 'Kode Item',
+                'No', 'Tanggal', 'No. Transaksi', 'Item Group', 'Nama Item', 'Kode Item',
                 'Jenis', 'Pengguna', 'Afiliasi', 'Catatan',
-            ] && count($export->rows) === 1 && $export->rows[0][4] === 'ITM-R002';
+            ] && count($export->rows) === 1 && $export->rows[0][5] === 'ITM-R002';
         }
     );
 });

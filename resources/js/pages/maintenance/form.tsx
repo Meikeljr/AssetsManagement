@@ -2,8 +2,9 @@ import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/components/app-layout';
 import { FormModal } from '@/components/modal';
-import { Badge, Button, ButtonLink, Card, Field, inputClass } from '@/components/ui';
+import { Alert, Badge, Button, ButtonLink, Card, Field, inputClass } from '@/components/ui';
 import { statusClass } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { list as maintenanceListRoute } from '@/routes/maintenance';
 import { index as schedulesIndex } from '@/routes/maintenance/schedules';
 import { reopen, save, submit as submitRecord } from '@/routes/maintenance/records';
@@ -12,7 +13,7 @@ type CheckEntry = { result: string; note: string };
 
 type ScheduleInfo = {
     id: number;
-    employee: { name: string | null; nik: string | null };
+    employee: { name: string | null };
     location: string | null;
     department: string | null;
     item: { name: string | null; code: string | null; item_group: string | null };
@@ -148,16 +149,33 @@ function MaintenanceFormInner(props: Props) {
     if (!schedule) {
         return (
             <AppLayout title="Form Maintenance" breadcrumb={['Maintenance']}>
-                <Card className="p-10 text-center">
-                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-2xl">🛠️</div>
-                    <h2 className="text-lg font-semibold text-slate-800">Pilih Jadwal Maintenance</h2>
-                    <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+                <Card className="p-8 text-center sm:p-10">
+                    <div
+                        className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-md border border-ink-200 bg-paper-50 text-ink-700"
+                        aria-hidden="true"
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-6 w-6"
+                        >
+                            <path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H10l-1.4-1.4A5 5 0 0 1 6 11.4L3 8.4 6.4 5l3 3a5 5 0 0 1 5.3-1.7Z" />
+                        </svg>
+                    </div>
+                    <h2 className="text-lg font-semibold text-ink-950">Pilih jadwal maintenance</h2>
+                    <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-600">
                         Form maintenance dibuka dari jadwal yang belum selesai. Buka halaman List Maintenance atau Jadwal Maintenance, lalu pilih tombol Mulai pada
                         jadwal yang akan dikerjakan.
                     </p>
                     <div className="mt-5 flex flex-wrap justify-center gap-2">
                         <ButtonLink href={maintenanceListRoute().url}>List Maintenance</ButtonLink>
-                        <ButtonLink href={schedulesIndex().url} variant="secondary">Jadwal Maintenance</ButtonLink>
+                        <ButtonLink href={schedulesIndex().url} variant="secondary">
+                            Jadwal Maintenance
+                        </ButtonLink>
                     </div>
                 </Card>
             </AppLayout>
@@ -260,6 +278,7 @@ function MaintenanceFormInner(props: Props) {
     };
 
     const consentNeeded = CONSENT_KEYS.some((key) => form.data.checks.os_prep[key]?.result === 'Selesai');
+    const consentError = errorFor('user_consent');
 
     return (
         <AppLayout
@@ -267,7 +286,9 @@ function MaintenanceFormInner(props: Props) {
             breadcrumb={['Maintenance', 'Form Maintenance']}
             actions={
                 <>
-                    <ButtonLink href={maintenanceListRoute().url} variant="secondary">Kembali</ButtonLink>
+                    <ButtonLink href={maintenanceListRoute().url} variant="secondary">
+                        Kembali
+                    </ButtonLink>
                     {locked && isAdmin && (
                         <Button variant="warning" onClick={() => setReopenOpen(true)}>
                             Buka Kembali Form
@@ -278,55 +299,52 @@ function MaintenanceFormInner(props: Props) {
         >
             <div className="space-y-4">
                 {locked && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-moss-200 bg-moss-50 px-4 py-3 text-sm text-moss-800">
                         <span>
                             Form ini sudah disubmit pada <strong>{record?.submitted_at_formatted ?? '-'}</strong>
                             {record?.submitted_by ? ` oleh ${record.submitted_by}` : ''} dan terkunci.
                             {record?.unlock_reason ? ` Dibuka kembali sebelumnya dengan alasan: ${record.unlock_reason}` : ''}
                         </span>
-                        <Badge className="border-emerald-200 bg-white text-emerald-700">Terkunci</Badge>
+                        <Badge className="border-moss-200 bg-white text-moss-800">Terkunci</Badge>
                     </div>
                 )}
-                {firstServerError && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{firstServerError}</div>
-                )}
+                {firstServerError && <Alert tone="danger">{firstServerError}</Alert>}
                 {Object.keys(clientErrors).length > 0 && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    <Alert tone="warning" role="alert">
                         Periksa kembali field yang ditandai sebelum melanjutkan.
-                    </div>
+                    </Alert>
                 )}
 
-                <Card className="p-4">
+                <Card className="p-4 sm:p-5">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-base font-semibold text-slate-800">A. Background dan Parameter</h2>
+                        <h2 className="text-base font-semibold text-ink-950">A. Background dan Parameter</h2>
                         <Badge className={statusClass(schedule.status_label)}>{schedule.status_label}</Badge>
                     </div>
-                    <div className="mb-4 grid gap-3 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                    <dl className="mb-4 grid gap-3 rounded-md border border-ink-200 bg-paper-50 p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                         <div>
-                            <p className="text-xs text-slate-500 uppercase">Pengguna</p>
-                            <p className="font-medium text-slate-800">{schedule.employee.name ?? '-'}</p>
-                            <p className="text-xs text-slate-500">NIK: {schedule.employee.nik ?? '-'}</p>
+                            <dt className="text-xs font-medium text-ink-600">Pengguna</dt>
+                            <dd className="font-medium text-ink-900">{schedule.employee.name ?? '-'}</dd>
                         </div>
                         <div>
-                            <p className="text-xs text-slate-500 uppercase">Lokasi / Departemen</p>
-                            <p className="font-medium text-slate-800">{schedule.location ?? '-'}</p>
-                            <p className="text-xs text-slate-500">{schedule.department ?? '-'}</p>
+                            <dt className="text-xs font-medium text-ink-600">Lokasi / Departemen</dt>
+                            <dd className="font-medium text-ink-900">{schedule.location ?? '-'}</dd>
+                            <dd className="text-xs text-ink-600">{schedule.department ?? '-'}</dd>
                         </div>
                         <div>
-                            <p className="text-xs text-slate-500 uppercase">Aset yang Diperiksa</p>
-                            <p className="font-medium text-slate-800">{schedule.item.name ?? '-'}</p>
-                            <p className="font-mono text-xs text-slate-500">
-                                {schedule.item.code ?? '-'} · {schedule.item.item_group ?? '-'}
-                            </p>
+                            <dt className="text-xs font-medium text-ink-600">Aset yang diperiksa</dt>
+                            <dd className="font-medium text-ink-900">{schedule.item.name ?? '-'}</dd>
+                            <dd className="font-mono text-xs text-ink-600">
+                                {schedule.item.code ?? '-'} / {schedule.item.item_group ?? '-'}
+                            </dd>
                         </div>
                         <div>
-                            <p className="text-xs text-slate-500 uppercase">Tanggal Rencana</p>
-                            <p className="font-medium text-slate-800">{schedule.planned_date}</p>
-                            <p className="text-xs text-slate-500">
-                                {schedule.year} · Triwulan {schedule.quarter} (Q{schedule.quarter})
-                            </p>
+                            <dt className="text-xs font-medium text-ink-600">Tanggal rencana</dt>
+                            <dd className="font-medium text-ink-900">{schedule.planned_date}</dd>
+                            <dd className="numeric text-xs text-ink-600">
+                                {schedule.year} / Triwulan {schedule.quarter} (Q{schedule.quarter})
+                            </dd>
                         </div>
-                    </div>
+                    </dl>
 
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <Field label="IP Address" required error={errorFor('ip_address')} hint="Contoh: 192.168.10.25">
@@ -336,6 +354,7 @@ function MaintenanceFormInner(props: Props) {
                                 disabled={locked}
                                 onChange={(event) => form.setData('ip_address', event.target.value)}
                                 placeholder="192.168.10.25"
+                                inputMode="decimal"
                             />
                         </Field>
                         <Field label="Sistem Operasi" required error={errorFor('os')}>
@@ -374,31 +393,39 @@ function MaintenanceFormInner(props: Props) {
                     </div>
                 </Card>
 
-                <Card className="p-4">
-                    <h2 className="mb-1 text-base font-semibold text-slate-800">B. Hardware Diagnostic</h2>
-                    <p className="mb-3 text-xs text-slate-500">Isi hasil pemeriksaan tiap komponen. Catatan wajib diisi jika hasilnya Bermasalah.</p>
-                    <div className="overflow-x-auto">
+                <Card className="p-4 sm:p-5">
+                    <h2 className="mb-1 text-base font-semibold text-ink-950">B. Hardware Diagnostic</h2>
+                    <p className="mb-3 text-xs text-ink-600">
+                        Isi hasil pemeriksaan tiap komponen. Catatan wajib diisi jika hasilnya Bermasalah.
+                    </p>
+                    <div
+                        role="region"
+                        aria-label="Tabel hardware diagnostic"
+                        tabIndex={0}
+                        className="overflow-x-auto focus-visible:outline-offset-[-2px]"
+                    >
                         <table className="w-full min-w-[640px] text-left text-sm">
-                            <thead className="bg-slate-50 text-xs text-slate-600 uppercase">
+                            <thead className="bg-paper-50 text-xs text-ink-700">
                                 <tr>
-                                    <th className="w-44 px-3 py-2.5">Komponen</th>
-                                    <th className="w-48 px-3 py-2.5">Hasil</th>
-                                    <th className="px-3 py-2.5">Catatan</th>
+                                    <th scope="col" className="w-44 border-b border-ink-200 px-3 py-2.5 font-semibold">Komponen</th>
+                                    <th scope="col" className="w-48 border-b border-ink-200 px-3 py-2.5 font-semibold">Hasil</th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-2.5 font-semibold">Catatan</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-ink-100">
                                 {Object.entries(checklist.hardware).map(([key, label]) => {
                                     const entry = form.data.checks.hardware[key] ?? { result: '', note: '' };
                                     const resultError = errorFor(`checks.hardware.${key}.result`);
                                     const noteError = errorFor(`checks.hardware.${key}.note`);
                                     return (
                                         <tr key={key}>
-                                            <td className="px-3 py-2.5 align-top font-medium text-slate-700">{label}</td>
+                                            <td className="px-3 py-2.5 align-top font-medium text-ink-800">{label}</td>
                                             <td className="px-3 py-2.5 align-top">
                                                 <select
-                                                    className={`${inputClass} ${resultError ? 'border-red-400' : ''}`}
+                                                    className={cn(inputClass, resultError && 'border-clay-500')}
                                                     value={entry.result}
                                                     disabled={locked}
+                                                    aria-label={`Hasil pemeriksaan ${label}`}
                                                     onChange={(event) => setCheck('hardware', key, 'result', event.target.value)}
                                                 >
                                                     <option value="">- Pilih -</option>
@@ -408,17 +435,22 @@ function MaintenanceFormInner(props: Props) {
                                                         </option>
                                                     ))}
                                                 </select>
-                                                {resultError && <p className="mt-1 text-xs text-red-600">{resultError}</p>}
+                                                {resultError && <p className="mt-1 text-xs text-clay-700">{resultError}</p>}
                                             </td>
                                             <td className="px-3 py-2.5 align-top">
                                                 <input
-                                                    className={`${inputClass} ${noteError ? 'border-red-400' : ''}`}
+                                                    className={cn(inputClass, noteError && 'border-clay-500')}
                                                     value={entry.note}
                                                     disabled={locked}
+                                                    aria-label={`Catatan ${label}`}
                                                     onChange={(event) => setCheck('hardware', key, 'note', event.target.value)}
-                                                    placeholder={entry.result === 'Bermasalah' ? 'Wajib diisi untuk komponen bermasalah' : 'Catatan opsional'}
+                                                    placeholder={
+                                                        entry.result === 'Bermasalah'
+                                                            ? 'Wajib diisi untuk komponen bermasalah'
+                                                            : 'Catatan opsional'
+                                                    }
                                                 />
-                                                {noteError && <p className="mt-1 text-xs text-red-600">{noteError}</p>}
+                                                {noteError && <p className="mt-1 text-xs text-clay-700">{noteError}</p>}
                                             </td>
                                         </tr>
                                     );
@@ -428,29 +460,37 @@ function MaintenanceFormInner(props: Props) {
                     </div>
                 </Card>
 
-                <Card className="p-4">
-                    <h2 className="mb-1 text-base font-semibold text-slate-800">C. Operating System Service Preparation</h2>
-                    <p className="mb-3 text-xs text-slate-500">Pilih Selesai, Tidak, atau N/A untuk setiap langkah persiapan sistem operasi.</p>
-                    <div className="overflow-x-auto">
+                <Card className="p-4 sm:p-5">
+                    <h2 className="mb-1 text-base font-semibold text-ink-950">C. Operating System Service Preparation</h2>
+                    <p className="mb-3 text-xs text-ink-600">
+                        Pilih Selesai, Tidak, atau N/A untuk setiap langkah persiapan sistem operasi.
+                    </p>
+                    <div
+                        role="region"
+                        aria-label="Tabel persiapan sistem operasi"
+                        tabIndex={0}
+                        className="overflow-x-auto focus-visible:outline-offset-[-2px]"
+                    >
                         <table className="w-full min-w-[560px] text-left text-sm">
-                            <thead className="bg-slate-50 text-xs text-slate-600 uppercase">
+                            <thead className="bg-paper-50 text-xs text-ink-700">
                                 <tr>
-                                    <th className="px-3 py-2.5">Checklist</th>
-                                    <th className="w-56 px-3 py-2.5">Hasil</th>
+                                    <th scope="col" className="border-b border-ink-200 px-3 py-2.5 font-semibold">Checklist</th>
+                                    <th scope="col" className="w-56 border-b border-ink-200 px-3 py-2.5 font-semibold">Hasil</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-ink-100">
                                 {Object.entries(checklist.os_prep).map(([key, label]) => {
                                     const entry = form.data.checks.os_prep[key] ?? { result: '', note: '' };
                                     const resultError = errorFor(`checks.os_prep.${key}.result`);
                                     return (
                                         <tr key={key}>
-                                            <td className="px-3 py-2.5 align-middle text-slate-700">{label}</td>
+                                            <td className="px-3 py-2.5 align-middle text-ink-800">{label}</td>
                                             <td className="px-3 py-2.5 align-middle">
                                                 <select
-                                                    className={`${inputClass} ${resultError ? 'border-red-400' : ''}`}
+                                                    className={cn(inputClass, resultError && 'border-clay-500')}
                                                     value={entry.result}
                                                     disabled={locked}
+                                                    aria-label={`Hasil checklist ${label}`}
                                                     onChange={(event) => setCheck('os_prep', key, 'result', event.target.value)}
                                                 >
                                                     <option value="">- Pilih -</option>
@@ -460,7 +500,7 @@ function MaintenanceFormInner(props: Props) {
                                                         </option>
                                                     ))}
                                                 </select>
-                                                {resultError && <p className="mt-1 text-xs text-red-600">{resultError}</p>}
+                                                {resultError && <p className="mt-1 text-xs text-clay-700">{resultError}</p>}
                                             </td>
                                         </tr>
                                     );
@@ -469,27 +509,36 @@ function MaintenanceFormInner(props: Props) {
                         </table>
                     </div>
                     <label
-                        className={`mt-4 flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${
-                            errorFor('user_consent') ? 'border-red-300 bg-red-50' : consentNeeded ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50'
-                        }`}
+                        className={cn(
+                            'mt-4 flex items-start gap-2 rounded-md border p-3 text-sm',
+                            consentError
+                                ? 'border-clay-300 bg-clay-50'
+                                : consentNeeded
+                                  ? 'border-ember-300 bg-ember-50'
+                                  : 'border-ink-200 bg-paper-50',
+                        )}
                     >
                         <input
                             type="checkbox"
-                            className="mt-0.5 h-4 w-4"
+                            className="mt-1 h-4 w-4"
                             checked={form.data.user_consent}
                             disabled={locked}
                             onChange={(event) => form.setData('user_consent', event.target.checked)}
                         />
-                        <span className="text-slate-700">
+                        <span className="text-ink-800">
                             Saya konfirmasi pengguna sudah menyetujui sebelum menghapus riwayat browser, file sementara internet, atau software yang tidak terpakai.
-                            {consentNeeded && <span className="mt-1 block text-xs font-medium text-amber-700">Wajib dicentang karena ada langkah yang dipilih Selesai.</span>}
-                            {errorFor('user_consent') && <span className="mt-1 block text-xs font-medium text-red-700">{errorFor('user_consent')}</span>}
+                            {consentNeeded && (
+                                <span className="mt-1 block text-xs font-medium text-ember-800">
+                                    Wajib dicentang karena ada langkah yang dipilih Selesai.
+                                </span>
+                            )}
+                            {consentError && <span className="mt-1 block text-xs font-medium text-clay-700">{consentError}</span>}
                         </span>
                     </label>
                 </Card>
 
-                <Card className="p-4">
-                    <h2 className="mb-3 text-base font-semibold text-slate-800">D. Virus and Spyware Scan and Removal</h2>
+                <Card className="p-4 sm:p-5">
+                    <h2 className="mb-3 text-base font-semibold text-ink-950">D. Virus and Spyware Scan and Removal</h2>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <Field label="Aplikasi Scanner" error={errorFor('scanner_app')}>
                             <input
@@ -541,8 +590,8 @@ function MaintenanceFormInner(props: Props) {
                     </div>
                 </Card>
 
-                <Card className="p-4">
-                    <h2 className="mb-3 text-base font-semibold text-slate-800">E. Technical Notes</h2>
+                <Card className="p-4 sm:p-5">
+                    <h2 className="mb-3 text-base font-semibold text-ink-950">E. Technical Notes</h2>
                     <Field label="Catatan Teknisi" error={errorFor('notes')}>
                         <textarea
                             className={`${inputClass} min-h-24`}
@@ -574,7 +623,7 @@ function MaintenanceFormInner(props: Props) {
                 processing={reopenForm.processing}
                 submitLabel="Buka Kembali"
             >
-                <p className="text-sm text-slate-600">
+                <p className="text-sm leading-relaxed text-ink-700">
                     Form yang sudah disubmit akan dibuka kembali agar bisa diperbaiki. Alasan pembukaan wajib diisi dan tercatat.
                 </p>
                 <Field label="Alasan" required error={reopenForm.errors.reason}>

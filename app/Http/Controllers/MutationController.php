@@ -74,7 +74,7 @@ class MutationController extends Controller
         return Inertia::render('mutations/index', [
             'mutations' => $paginator,
             'filters' => $this->filters($request),
-            'employees' => Employee::query()->orderBy('name')->get(['id', 'name', 'nik']),
+            'employees' => Employee::query()->orderBy('name')->get(['id', 'name']),
             'typeOptions' => collect(MutationType::cases())->map(fn (MutationType $type) => [
                 'value' => $type->value,
                 'label' => $type->label(),
@@ -93,7 +93,7 @@ class MutationController extends Controller
             ->where('is_active', true)
             ->when($search !== '', function (Builder $q) use ($search) {
                 $q->where(function (Builder $inner) use ($search) {
-                    $inner->where('name', 'like', "%{$search}%")->orWhere('nik', 'like', "%{$search}%");
+                    $inner->where('name', 'like', "%{$search}%");
                 });
             })
             ->orderBy('name')
@@ -102,7 +102,6 @@ class MutationController extends Controller
             ->map(fn (Employee $employee) => [
                 'id' => $employee->id,
                 'name' => $employee->name,
-                'nik' => $employee->nik,
                 'affiliation_id' => $employee->affiliation_id,
                 'affiliation' => $employee->affiliation?->name,
             ]);
@@ -211,25 +210,36 @@ class MutationController extends Controller
     {
         $rows = [];
         $this->filteredRows($request)
-            ->with(['item.itemGroup', 'employee', 'affiliation'])
+            ->with(['item.itemGroup', 'employee', 'affiliation', 'fromEmployee'])
             ->orderBy('mutation_date')
             ->orderBy('id')
             ->get()
             ->each(function (Mutation $mutation, int $index) use (&$rows): void {
+                $status = match (true) {
+                    $mutation->cancelled_at !== null => 'Dibatalkan',
+                    $mutation->returned_at !== null => 'Dikembalikan',
+                    default => 'Aktif',
+                };
                 $rows[] = [
                     $index + 1,
+                    $mutation->transaction_no,
+                    $mutation->type->label(),
+                    $mutation->mutation_date->format('d F Y'),
                     $mutation->employee?->name,
                     $mutation->affiliation?->name,
                     $mutation->item?->itemGroup?->name,
                     $mutation->item?->name,
                     $mutation->item?->code,
-                    $mutation->mutation_date->format('d F Y'),
+                    $status,
+                    $mutation->fromEmployee?->name,
+                    $mutation->notes,
                 ];
             });
 
         return Excel::download(
             new ArrayExport([
-                'No', 'Pengguna', 'Afiliasi', 'Item Group', 'Nama Item', 'Kode Item', 'Tanggal Mutasi',
+                'No', 'No. Transaksi', 'Jenis', 'Tanggal Mutasi', 'Pengguna', 'Afiliasi',
+                'Item Group', 'Nama Item', 'Kode Item', 'Status Item', 'Dari Pengguna', 'Catatan',
             ], $rows),
             'mutasi-item_'.now()->format('Y-m-d').'.xlsx'
         );
@@ -371,7 +381,7 @@ class MutationController extends Controller
             ->when($search !== '', function (Builder $q) use ($search) {
                 $q->where(function (Builder $inner) use ($search) {
                     $inner->where('transaction_no', 'like', "%{$search}%")
-                        ->orWhereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%")->orWhere('nik', 'like', "%{$search}%"))
+                        ->orWhereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('affiliation', fn (Builder $a) => $a->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('item', fn (Builder $i) => $i
                             ->where('code', 'like', "%{$search}%")

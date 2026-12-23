@@ -1,12 +1,31 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 import AppLayout, { ExportButton } from '@/components/app-layout';
-import { DataTable, FilterSelect, type Column } from '@/components/data-table';
+import {
+    DataTable,
+    DateRangeFilter,
+    FilterSelect,
+    type Column,
+} from '@/components/data-table';
 import { ConfirmDialog, FormModal } from '@/components/modal';
-import { Badge, Button, Field, inputClass } from '@/components/ui';
-import { buildQuery } from '@/lib/format';
+import {
+    ActionIconButton,
+    ActionIconLink,
+    Badge,
+    Button,
+    Field,
+    inputClass,
+} from '@/components/ui';
+import { buildQuery, qualityClass, statusClass, withQuery } from '@/lib/format';
 import { create as createQr } from '@/routes/items/qr';
-import { destroy, exportMethod as itemsExport, index, show as itemShow, store, update } from '@/routes/items';
+import {
+    destroy,
+    exportMethod as itemsExport,
+    index,
+    show as itemShow,
+    store,
+    update,
+} from '@/routes/items';
 import type { Paginated } from '@/types';
 
 type ItemRow = {
@@ -26,7 +45,6 @@ type ItemRow = {
     quality: string;
     status: string;
     status_label: string;
-    status_class: string;
     disposed_at: string | null;
     disposal_reason: string | null;
     has_qr: boolean;
@@ -52,7 +70,13 @@ type Props = {
     items: Paginated<ItemRow>;
     filters: Filters;
     options: {
-        itemGroups: { id: number; name: string; department: string | null; category: string | null; brand: string | null }[];
+        itemGroups: {
+            id: number;
+            name: string;
+            department: string | null;
+            category: string | null;
+            brand: string | null;
+        }[];
         colors: { id: number; name: string; is_active: boolean }[];
         vendors: { id: number; name: string; is_active: boolean }[];
         categories: { id: number; name: string }[];
@@ -89,7 +113,12 @@ const emptyForm: ItemFormData = {
     disposal_reason: '',
 };
 
-export default function ItemsIndex({ items, filters, options, canManage }: Props) {
+export default function ItemsIndex({
+    items,
+    filters,
+    options,
+    canManage,
+}: Props) {
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<ItemRow | null>(null);
     const [deleting, setDeleting] = useState<ItemRow | null>(null);
@@ -105,12 +134,15 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
     const applyFilter = (key: keyof Filters, value: string | number | null) => {
         router.get(
             index().url,
-            buildQuery({ ...filters, [key]: value === '' || value === null ? undefined : value }),
+            buildQuery({
+                ...filters,
+                [key]: value === '' || value === null ? undefined : value,
+            }),
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
 
-    const applyDateFilters = (event: FormEvent) => {
+    const applyDateFilters = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         router.get(
             index().url,
@@ -123,9 +155,7 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
         );
     };
 
-    const exportHref = `${itemsExport().url}${buildQuery(filters) ? `?${new URLSearchParams(
-        Object.entries(buildQuery(filters)).map(([key, value]) => [key, String(value)]),
-    ).toString()}` : ''}`;
+    const exportHref = withQuery(itemsExport().url, filters);
 
     const openCreate = () => {
         setEditing(null);
@@ -186,7 +216,11 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
 
     const checkAndCreateQr = () => {
         setQrProcessing(true);
-        router.post(createQr().url, {}, { onFinish: () => setQrProcessing(false) });
+        router.post(
+            createQr().url,
+            {},
+            { onFinish: () => setQrProcessing(false) },
+        );
     };
 
     const editStatusOptions = (() => {
@@ -212,7 +246,10 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
             label: 'Kode Item',
             sortable: true,
             render: (row) => (
-                <Link href={itemShow(row.id).url} className="font-mono text-xs font-semibold text-blue-600 hover:underline">
+                <Link
+                    href={itemShow(row.id).url}
+                    className="code-tag transition-colors hover:border-ember-300 hover:text-ember-800"
+                >
                     {row.code}
                 </Link>
             ),
@@ -221,18 +258,64 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
             key: 'name',
             label: 'Item',
             sortable: true,
-            render: (row) => <p className="font-medium text-slate-800">{row.name}</p>,
+            render: (row) => (
+                <p className="font-medium text-ink-900">{row.name}</p>
+            ),
         },
-        { key: 'purchase_date', label: 'Tanggal Pembelian', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.purchase_date_formatted}</span> },
-        { key: 'color', label: 'Warna', render: (row) => row.color ?? '-' },
-        { key: 'specification', label: 'Spesifikasi', className: 'max-w-xs', render: (row) => <span className="line-clamp-2 text-slate-600">{row.specification}</span> },
-        { key: 'vendor', label: 'Vendor', render: (row) => row.vendor ?? '-' },
-        { key: 'quality', label: 'Kualitas', sortable: true, render: (row) => <Badge className={row.quality === 'Baik' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}>{row.quality}</Badge> },
+        {
+            key: 'purchase_date',
+            label: 'Tanggal Pembelian',
+            sortable: true,
+            render: (row) => (
+                <span className="whitespace-nowrap text-ink-700">
+                    {row.purchase_date_formatted}
+                </span>
+            ),
+        },
+        {
+            key: 'color',
+            label: 'Warna',
+            render: (row) =>
+                row.color ?? <span className="text-ink-500">-</span>,
+        },
+        {
+            key: 'specification',
+            label: 'Spesifikasi',
+            className: 'max-w-xs',
+            render: (row) => (
+                <span
+                    className="line-clamp-2 text-ink-700"
+                    title={row.specification}
+                >
+                    {row.specification}
+                </span>
+            ),
+        },
+        {
+            key: 'vendor',
+            label: 'Vendor',
+            render: (row) =>
+                row.vendor ?? <span className="text-ink-500">-</span>,
+        },
+        {
+            key: 'quality',
+            label: 'Kualitas',
+            sortable: true,
+            render: (row) => (
+                <Badge className={qualityClass(row.quality)}>
+                    {row.quality}
+                </Badge>
+            ),
+        },
         {
             key: 'status',
             label: 'Status',
             sortable: true,
-            render: (row) => <Badge className={row.status_class}>{row.status_label}</Badge>,
+            render: (row) => (
+                <Badge className={statusClass(row.status)}>
+                    {row.status_label}
+                </Badge>
+            ),
         },
         {
             key: 'actions',
@@ -240,17 +323,26 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
             render: (row) =>
                 canManage ? (
                     <div className="flex flex-wrap items-center gap-1.5">
-                        <Button variant="primary" className="px-2.5 py-1 text-xs" onClick={() => openEdit(row)}>
-                            Edit
-                        </Button>
-                        <Button variant="danger" className="px-2.5 py-1 text-xs" onClick={() => setDeleting(row)}>
-                            Hapus
-                        </Button>
+                        <ActionIconButton
+                            icon="edit"
+                            label={`Edit item ${row.code}`}
+                            variant="primary"
+                            onClick={() => openEdit(row)}
+                        />
+                        <ActionIconButton
+                            icon="delete"
+                            label={`Hapus item ${row.code}`}
+                            variant="danger"
+                            onClick={() => setDeleting(row)}
+                        />
                     </div>
                 ) : (
-                    <Link href={itemShow(row.id).url} className="text-xs font-medium text-blue-600 hover:underline">
-                        Detail
-                    </Link>
+                    <ActionIconLink
+                        href={itemShow(row.id).url}
+                        icon="view"
+                        label={`Lihat detail item ${row.code}`}
+                        variant="secondary"
+                    />
                 ),
         },
     ];
@@ -264,11 +356,28 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                     <ExportButton href={exportHref} />
                     {canManage && (
                         <>
-                            <Button variant="secondary" onClick={checkAndCreateQr} disabled={qrProcessing}>
-                                {qrProcessing ? 'Memeriksa...' : 'Check and Create QR'}
+                            <Button
+                                variant="secondary"
+                                onClick={checkAndCreateQr}
+                                disabled={qrProcessing}
+                            >
+                                {qrProcessing
+                                    ? 'Memeriksa...'
+                                    : 'Check and Create QR'}
                             </Button>
                             <Button onClick={openCreate}>
-                                <span className="text-base leading-none">+</span> Tambah Item
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.8"
+                                    strokeLinecap="round"
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M12 5v14M5 12h14" />
+                                </svg>
+                                Tambah Item
                             </Button>
                         </>
                     )}
@@ -286,23 +395,46 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                         <FilterSelect
                             ariaLabel="Filter item group"
                             placeholder="Semua Item Group"
-                            value={filters.item_group_id ? String(filters.item_group_id) : ''}
-                            onChange={(value) => applyFilter('item_group_id', value)}
-                            options={options.itemGroups.map((group) => ({ value: String(group.id), label: group.name }))}
+                            value={
+                                filters.item_group_id
+                                    ? String(filters.item_group_id)
+                                    : ''
+                            }
+                            onChange={(value) =>
+                                applyFilter('item_group_id', value)
+                            }
+                            options={options.itemGroups.map((group) => ({
+                                value: String(group.id),
+                                label: group.name,
+                            }))}
                         />
                         <FilterSelect
                             ariaLabel="Filter kategori"
                             placeholder="Semua Kategori"
-                            value={filters.category_id ? String(filters.category_id) : ''}
-                            onChange={(value) => applyFilter('category_id', value)}
-                            options={options.categories.map((item) => ({ value: String(item.id), label: item.name }))}
+                            value={
+                                filters.category_id
+                                    ? String(filters.category_id)
+                                    : ''
+                            }
+                            onChange={(value) =>
+                                applyFilter('category_id', value)
+                            }
+                            options={options.categories.map((item) => ({
+                                value: String(item.id),
+                                label: item.name,
+                            }))}
                         />
                         <FilterSelect
                             ariaLabel="Filter merk"
                             placeholder="Semua Merk"
-                            value={filters.brand_id ? String(filters.brand_id) : ''}
+                            value={
+                                filters.brand_id ? String(filters.brand_id) : ''
+                            }
                             onChange={(value) => applyFilter('brand_id', value)}
-                            options={options.brands.map((item) => ({ value: String(item.id), label: item.name }))}
+                            options={options.brands.map((item) => ({
+                                value: String(item.id),
+                                label: item.name,
+                            }))}
                         />
                         <FilterSelect
                             ariaLabel="Filter status"
@@ -326,26 +458,27 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                                 { value: 'Rusak', label: 'Rusak' },
                             ]}
                         />
-                        <form onSubmit={applyDateFilters} className="flex flex-wrap items-center gap-1.5">
-                            <input
-                                type="date"
-                                aria-label="Tanggal pembelian mulai"
-                                value={dateFilters.purchase_start}
-                                onChange={(event) => setDateFilters((prev) => ({ ...prev, purchase_start: event.target.value }))}
-                                className={`${inputClass} w-auto py-1.5`}
-                            />
-                            <span className="text-xs text-slate-400">s/d</span>
-                            <input
-                                type="date"
-                                aria-label="Tanggal pembelian sampai"
-                                value={dateFilters.purchase_end}
-                                onChange={(event) => setDateFilters((prev) => ({ ...prev, purchase_end: event.target.value }))}
-                                className={`${inputClass} w-auto py-1.5`}
-                            />
-                            <Button type="submit" variant="secondary" className="py-1.5 text-xs">
-                                Terapkan
-                            </Button>
-                        </form>
+                        <DateRangeFilter
+                            startLabel="Pembelian mulai"
+                            endLabel="Pembelian sampai"
+                            startFilterKey="purchase_start"
+                            endFilterKey="purchase_end"
+                            startValue={dateFilters.purchase_start}
+                            endValue={dateFilters.purchase_end}
+                            onStartChange={(value) =>
+                                setDateFilters((previous) => ({
+                                    ...previous,
+                                    purchase_start: value,
+                                }))
+                            }
+                            onEndChange={(value) =>
+                                setDateFilters((previous) => ({
+                                    ...previous,
+                                    purchase_end: value,
+                                }))
+                            }
+                            onSubmit={applyDateFilters}
+                        />
                     </>
                 }
             />
@@ -358,13 +491,43 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                 processing={form.processing}
                 widthClass="max-w-2xl"
             >
-                {editing && <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">Kode Item: <span className="font-mono font-semibold">{editing.code}</span></p>}
+                {editing && (
+                    <p className="rounded-md border border-ink-200 bg-paper-50 px-3 py-2 text-xs text-ink-700">
+                        Kode Item:{' '}
+                        <span className="code-tag">{editing.code}</span>
+                    </p>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Nama Item" required error={form.errors.name} hint="Contoh: Asus A1404Z" className="sm:col-span-2">
-                        <input className={inputClass} value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} />
+                    <Field
+                        label="Nama Item"
+                        required
+                        error={form.errors.name}
+                        hint="Contoh: Asus A1404Z"
+                        className="sm:col-span-2"
+                    >
+                        <input
+                            className={inputClass}
+                            value={form.data.name}
+                            onChange={(event) =>
+                                form.setData('name', event.target.value)
+                            }
+                        />
                     </Field>
-                    <Field label="Item Group" required error={form.errors.item_group_id}>
-                        <select className={inputClass} value={form.data.item_group_id} onChange={(event) => form.setData('item_group_id', event.target.value)}>
+                    <Field
+                        label="Item Group"
+                        required
+                        error={form.errors.item_group_id}
+                    >
+                        <select
+                            className={inputClass}
+                            value={form.data.item_group_id}
+                            onChange={(event) =>
+                                form.setData(
+                                    'item_group_id',
+                                    event.target.value,
+                                )
+                            }
+                        >
                             <option value="">Pilih item group</option>
                             {options.itemGroups.map((group) => (
                                 <option key={group.id} value={group.id}>
@@ -373,12 +536,32 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                             ))}
                         </select>
                     </Field>
-                    <Field label="Tanggal Pembelian" required error={form.errors.purchase_date}>
-                        <input type="date" className={inputClass} value={form.data.purchase_date} onChange={(event) => form.setData('purchase_date', event.target.value)} />
+                    <Field
+                        label="Tanggal Pembelian"
+                        required
+                        error={form.errors.purchase_date}
+                    >
+                        <input
+                            type="date"
+                            className={inputClass}
+                            value={form.data.purchase_date}
+                            onChange={(event) =>
+                                form.setData(
+                                    'purchase_date',
+                                    event.target.value,
+                                )
+                            }
+                        />
                     </Field>
                     <Field label="Warna" error={form.errors.color_id}>
-                        <select className={inputClass} value={form.data.color_id} onChange={(event) => form.setData('color_id', event.target.value)}>
-                            <option value="">- Pilih warna -</option>
+                        <select
+                            className={inputClass}
+                            value={form.data.color_id}
+                            onChange={(event) =>
+                                form.setData('color_id', event.target.value)
+                            }
+                        >
+                            <option value="">Pilih warna</option>
                             {options.colors.map((color) => (
                                 <option key={color.id} value={color.id}>
                                     {color.name}
@@ -388,8 +571,14 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                         </select>
                     </Field>
                     <Field label="Vendor" error={form.errors.vendor_id}>
-                        <select className={inputClass} value={form.data.vendor_id} onChange={(event) => form.setData('vendor_id', event.target.value)}>
-                            <option value="">- Pilih vendor -</option>
+                        <select
+                            className={inputClass}
+                            value={form.data.vendor_id}
+                            onChange={(event) =>
+                                form.setData('vendor_id', event.target.value)
+                            }
+                        >
+                            <option value="">Pilih vendor</option>
                             {options.vendors.map((vendor) => (
                                 <option key={vendor.id} value={vendor.id}>
                                     {vendor.name}
@@ -398,34 +587,57 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                             ))}
                         </select>
                     </Field>
-                    <Field label="Kualitas" required error={form.errors.quality} hint="Pilih dari daftar atau ketik nilai lain.">
+                    <Field
+                        label="Kualitas"
+                        required
+                        error={form.errors.quality}
+                        hint="Pilih dari daftar atau ketik nilai lain."
+                    >
                         <input
                             className={inputClass}
                             list="quality-options"
                             value={form.data.quality}
-                            onChange={(event) => form.setData('quality', event.target.value)}
+                            onChange={(event) =>
+                                form.setData('quality', event.target.value)
+                            }
                         />
                         <datalist id="quality-options">
                             <option value="Baik" />
                             <option value="Rusak" />
                         </datalist>
                     </Field>
-                    <Field label="Harga (Rupiah)" error={form.errors.price} hint="Boleh kosong untuk data lama.">
+                    <Field
+                        label="Harga (Rupiah)"
+                        error={form.errors.price}
+                        hint="Boleh kosong untuk data lama."
+                    >
                         <input
                             type="number"
                             min="0"
                             step="1"
                             className={inputClass}
                             value={form.data.price}
-                            onChange={(event) => form.setData('price', event.target.value)}
+                            onChange={(event) =>
+                                form.setData('price', event.target.value)
+                            }
                             placeholder="0"
                         />
                     </Field>
-                    <Field label="Spesifikasi" required error={form.errors.specification} className="sm:col-span-2">
+                    <Field
+                        label="Spesifikasi"
+                        required
+                        error={form.errors.specification}
+                        className="sm:col-span-2"
+                    >
                         <textarea
                             className={`${inputClass} min-h-24`}
                             value={form.data.specification}
-                            onChange={(event) => form.setData('specification', event.target.value)}
+                            onChange={(event) =>
+                                form.setData(
+                                    'specification',
+                                    event.target.value,
+                                )
+                            }
                             placeholder="Prosesor, RAM, storage, dan detail lain..."
                         />
                     </Field>
@@ -435,16 +647,27 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                                 <select
                                     className={inputClass}
                                     value={form.data.status}
-                                    disabled={editing.status === 'Used' || editing.status === 'Dimusnahkan'}
-                                    onChange={(event) => form.setData('status', event.target.value)}
+                                    disabled={
+                                        editing.status === 'Used' ||
+                                        editing.status === 'Dimusnahkan'
+                                    }
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'status',
+                                            event.target.value,
+                                        )
+                                    }
                                 >
                                     {editStatusOptions.map((option) => (
-                                        <option key={option.value} value={option.value}>
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
                                             {option.label}
                                         </option>
                                     ))}
                                 </select>
-                                <span className="mt-1 block text-xs text-slate-500">
+                                <span className="mt-1.5 block text-xs text-ink-600">
                                     {editing.status === 'Used'
                                         ? 'Status Used hanya berubah melalui pengembalian mutasi.'
                                         : editing.status === 'Dimusnahkan'
@@ -454,19 +677,38 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                             </Field>
                             {form.data.status === 'Dimusnahkan' && (
                                 <>
-                                    <Field label="Tanggal Pemusnahan" required error={form.errors.disposed_at}>
+                                    <Field
+                                        label="Tanggal Pemusnahan"
+                                        required
+                                        error={form.errors.disposed_at}
+                                    >
                                         <input
                                             type="date"
                                             className={inputClass}
                                             value={form.data.disposed_at}
-                                            onChange={(event) => form.setData('disposed_at', event.target.value)}
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'disposed_at',
+                                                    event.target.value,
+                                                )
+                                            }
                                         />
                                     </Field>
-                                    <Field label="Alasan Pemusnahan" required error={form.errors.disposal_reason} className="sm:col-span-2">
+                                    <Field
+                                        label="Alasan Pemusnahan"
+                                        required
+                                        error={form.errors.disposal_reason}
+                                        className="sm:col-span-2"
+                                    >
                                         <textarea
                                             className={`${inputClass} min-h-20`}
                                             value={form.data.disposal_reason}
-                                            onChange={(event) => form.setData('disposal_reason', event.target.value)}
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'disposal_reason',
+                                                    event.target.value,
+                                                )
+                                            }
                                             placeholder="Contoh: komponen mati total dan tidak layak diperbaiki"
                                         />
                                     </Field>
@@ -482,7 +724,10 @@ export default function ItemsIndex({ items, filters, options, canManage }: Props
                 title="Hapus Item"
                 message={
                     <span>
-                        Yakin ingin menghapus item <strong>{deleting?.code}</strong> - {deleting?.name}? Item yang memiliki riwayat mutasi atau maintenance tidak dapat dihapus.
+                        Yakin ingin menghapus item{' '}
+                        <strong>{deleting?.code}</strong> - {deleting?.name}?
+                        Item yang memiliki riwayat mutasi atau maintenance tidak
+                        dapat dihapus.
                     </span>
                 }
                 confirmLabel="Hapus"

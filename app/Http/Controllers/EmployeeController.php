@@ -9,7 +9,6 @@ use App\Models\Location;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,7 +24,7 @@ class EmployeeController extends Controller
         $status = $request->string('status')->toString();
         $sort = $request->string('sort')->toString() ?: 'name';
         $direction = $request->string('direction')->toString() === 'desc' ? 'desc' : 'asc';
-        if (! in_array($sort, ['name', 'nik', 'is_active'], true)) {
+        if (! in_array($sort, ['name', 'is_active'], true)) {
             $sort = 'name';
         }
 
@@ -36,7 +35,6 @@ class EmployeeController extends Controller
             ->when($search !== '', function (Builder $q) use ($search) {
                 $q->where(function (Builder $inner) use ($search) {
                     $inner->where('name', 'like', "%{$search}%")
-                        ->orWhere('nik', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%")
                         ->orWhere('phone', 'like', "%{$search}%");
                 });
@@ -103,7 +101,7 @@ class EmployeeController extends Controller
 
     public function update(Request $request, Employee $employee): RedirectResponse
     {
-        $data = $this->validated($request, $employee->id);
+        $data = $this->validated($request);
 
         if (! $data['is_active'] && $employee->holdsItems()) {
             throw ValidationException::withMessages([
@@ -141,10 +139,9 @@ class EmployeeController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validated(Request $request, ?int $ignoreId = null): array
+    private function validated(Request $request): array
     {
         $data = $request->validate([
-            'nik' => ['required', 'string', 'max:50', Rule::unique('employees', 'nik')->ignore($ignoreId)],
             'name' => ['required', 'string', 'max:255'],
             'department_id' => ['required', 'integer', 'exists:departments,id'],
             'affiliation_id' => ['required', 'integer', 'exists:affiliations,id'],

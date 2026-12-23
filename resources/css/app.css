@@ -9,4 +9,139 @@
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
+    --font-mono:
+        ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas,
+        'Liberation Mono', monospace;
+
+    /* Core neutrals: cool ink + warm paper */
+    --color-ink-50: #f5f7f7;
+    --color-ink-100: #e8ecec;
+    --color-ink-200: #d2d9d8;
+    --color-ink-300: #adb9b8;
+    --color-ink-400: #7c8c8d;
+    --color-ink-500: #586a6c;
+    --color-ink-600: #435557;
+    --color-ink-700: #344346;
+    --color-ink-800: #253236;
+    --color-ink-900: #172226;
+    --color-ink-950: #0d1518;
+
+    --color-paper-50: #fbf9f4;
+    --color-paper-100: #f5f1e8;
+    --color-paper-200: #e9e2d4;
+    --color-paper-300: #d8cdb9;
+
+    /* One accent: ember */
+    --color-ember-50: #fdf4ee;
+    --color-ember-100: #fbe4d5;
+    --color-ember-200: #f5c5a8;
+    --color-ember-300: #eda17b;
+    --color-ember-400: #e27a47;
+    --color-ember-500: #d45a24;
+    --color-ember-600: #b84516;
+    --color-ember-700: #943511;
+    --color-ember-800: #782c12;
+
+    /* Reserved semantic tones: success + danger */
+    --color-moss-50: #eef5f0;
+    --color-moss-100: #dcebe1;
+    --color-moss-200: #bcd8c5;
+    --color-moss-300: #92bd9f;
+    --color-moss-400: #609a74;
+    --color-moss-500: #3e7b54;
+    --color-moss-600: #2f6544;
+    --color-moss-700: #28543a;
+    --color-moss-800: #224432;
+
+    --color-clay-50: #fbf1ef;
+    --color-clay-100: #f6dfdb;
+    --color-clay-200: #ecc1ba;
+    --color-clay-300: #df9c91;
+    --color-clay-400: #d07062;
+    --color-clay-500: #ba4a3b;
+    --color-clay-600: #a1382c;
+    --color-clay-700: #842d24;
+    --color-clay-800: #6f271f;
+}
+
+@layer base {
+    html {
+        color-scheme: light;
+    }
+
+    body {
+        @apply bg-paper-100 text-ink-900 antialiased;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+        text-wrap: balance;
+    }
+
+    a[href],
+    button:not(:disabled),
+    select:not(:disabled),
+    summary,
+    input[type='checkbox']:not(:disabled),
+    input[type='radio']:not(:disabled),
+    input[type='file']:not(:disabled) {
+        cursor: pointer;
+    }
+
+    button:disabled,
+    select:disabled,
+    input:disabled,
+    textarea:disabled {
+        cursor: not-allowed;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-ember-500);
+        outline-offset: 2px;
+    }
+
+    ::selection {
+        background: var(--color-ember-200);
+        color: var(--color-ink-950);
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+        color: var(--color-ink-500);
+        opacity: 1;
+    }
+
+    input[type='checkbox'],
+    input[type='radio'] {
+        accent-color: var(--color-ember-600);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@layer components {
+    .code-tag {
+        @apply inline-flex max-w-full items-center truncate rounded-sm border border-ink-200 bg-paper-50 px-1.5 py-0.5 font-mono text-[11px] font-medium tracking-normal text-ink-700;
+    }
+
+    .numeric {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qr-label svg {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
 }

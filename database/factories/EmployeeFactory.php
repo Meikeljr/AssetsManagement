@@ -18,7 +18,6 @@ class EmployeeFactory extends Factory
     public function definition(): array
     {
         return [
-            'nik' => fake()->unique()->numerify('EMP#####'),
             'name' => fake()->name(),
             'department_id' => Department::factory(),
             'affiliation_id' => Affiliation::factory(),
