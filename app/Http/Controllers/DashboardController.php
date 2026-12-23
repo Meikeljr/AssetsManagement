@@ -3,51 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ItemStatus;
+use App\Exports\ArrayExport;
+use App\Exports\DashboardExport;
+use App\Exports\ItemRows;
 use App\Models\Item;
 use App\Models\MaintenanceSchedule;
 use App\Models\Mutation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DashboardController extends Controller
 {
     public function index(Request $request): Response
     {
-        $stats = [
-            'total' => Item::query()->count(),
-            'available' => Item::query()
-                ->where('status', ItemStatus::Available->value)
-                ->where('quality', 'Baik')
-                ->count(),
-            'used' => Item::query()->where('status', ItemStatus::Used->value)->count(),
-            'repair' => Item::query()->where('status', ItemStatus::Repair->value)->count(),
-            'damaged' => Item::query()->where('quality', '!=', 'Baik')->count(),
-        ];
-
-        $byCategory = DB::table('items')
-            ->join('item_groups', 'item_groups.id', '=', 'items.item_group_id')
-            ->join('categories', 'categories.id', '=', 'item_groups.category_id')
-            ->groupBy('categories.id', 'categories.name')
-            ->orderByDesc('total')
-            ->select('categories.name', DB::raw('COUNT(items.id) as total'))
-            ->get()
-            ->map(fn ($row) => ['name' => $row->name, 'total' => (int) $row->total])
-            ->values();
-
-        $byAffiliation = DB::table('mutations')
-            ->join('affiliations', 'affiliations.id', '=', 'mutations.affiliation_id')
-            ->whereIn('mutations.type', ['handover', 'transfer'])
-            ->whereNull('mutations.returned_at')
-            ->whereNull('mutations.cancelled_at')
-            ->groupBy('affiliations.id', 'affiliations.name')
-            ->orderByDesc('total')
-            ->select('affiliations.name', DB::raw('COUNT(mutations.id) as total'))
-            ->get()
-            ->map(fn ($row) => ['name' => $row->name, 'total' => (int) $row->total])
-            ->values();
-
         $now = now();
         $year = (int) $now->format('Y');
         $quarter = (int) ceil($now->month / 3);
@@ -77,6 +50,144 @@ class DashboardController extends Controller
                 'status_label' => $schedule->effectiveStatusLabel(),
             ]);
 
+        return Inertia::render('dashboard', [
+            'stats' => $this->stats(),
+            'byCategory' => $this->byCategory(),
+            'byAffiliation' => $this->byAffiliation(),
+            'maintenance' => [
+                'year' => $year,
+                'quarter' => $quarter,
+                'total' => $maintenanceTotal,
+                'done' => $maintenanceDone,
+                'percentage' => $maintenancePercentage,
+                'late' => $late,
+            ],
+            'recentMutations' => $this->recentMutations(),
+        ]);
+    }
+
+    /**
+     * Export seluruh data dashboard. Data maintenance sengaja tidak disertakan.
+     */
+    public function export(): BinaryFileResponse
+    {
+        $stats = $this->stats();
+
+        $summaryRows = [
+            ['Total Aset', $stats['total']],
+            ['Available', $stats['available']],
+            ['Used', $stats['used']],
+            ['Perbaikan', $stats['repair']],
+            ['Rusak', $stats['damaged']],
+            ['Waktu Export', now()->format('d F Y H:i')],
+        ];
+
+        $itemRows = Item::query()
+            ->with(ItemRows::relations())
+            ->orderBy('code')
+            ->get()
+            ->values()
+            ->map(fn (Item $item, int $index) => ItemRows::row($item, $index))
+            ->all();
+
+        $categoryRows = $this->byCategory()
+            ->values()
+            ->map(fn (array $row, int $index) => [$index + 1, $row['name'], $row['total']])
+            ->all();
+
+        $affiliationRows = $this->byAffiliation()
+            ->values()
+            ->map(fn (array $row, int $index) => [$index + 1, $row['name'], $row['total']])
+            ->all();
+
+        $mutationRows = [];
+        $number = 0;
+        foreach ($this->latestMutationGroups() as $transactionNo => $rows) {
+            $first = $rows->first();
+            foreach ($rows as $mutation) {
+                $number++;
+                $mutationRows[] = [
+                    $number,
+                    $transactionNo,
+                    $first?->type->label(),
+                    $first?->mutation_date->format('d F Y'),
+                    $first?->employee?->name,
+                    $first?->affiliation?->name,
+                    $mutation->item?->name,
+                    $mutation->item?->code,
+                ];
+            }
+        }
+
+        return Excel::download(new DashboardExport([
+            new ArrayExport(['Metrik', 'Nilai'], $summaryRows, 'Ringkasan'),
+            new ArrayExport(ItemRows::headings(), $itemRows, 'Daftar Aset'),
+            new ArrayExport(['No', 'Kategori', 'Jumlah Aset'], $categoryRows, 'Aset per Kategori'),
+            new ArrayExport(['No', 'Afiliasi', 'Jumlah Dipegang'], $affiliationRows, 'Aset per Afiliasi'),
+            new ArrayExport(
+                ['No', 'No. Transaksi', 'Jenis', 'Tanggal', 'Pengguna', 'Afiliasi', 'Item', 'Kode Item'],
+                $mutationRows,
+                'Mutasi Terakhir',
+            ),
+        ]), 'dashboard_'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * @return array{total: int, available: int, used: int, repair: int, damaged: int}
+     */
+    private function stats(): array
+    {
+        return [
+            'total' => Item::query()->count(),
+            'available' => Item::query()
+                ->where('status', ItemStatus::Available->value)
+                ->where('quality', 'Baik')
+                ->count(),
+            'used' => Item::query()->where('status', ItemStatus::Used->value)->count(),
+            'repair' => Item::query()->where('status', ItemStatus::Repair->value)->count(),
+            'damaged' => Item::query()->where('quality', '!=', 'Baik')->count(),
+        ];
+    }
+
+    /**
+     * @return Collection<int, array{name: string, total: int}>
+     */
+    private function byCategory(): Collection
+    {
+        return DB::table('items')
+            ->join('item_groups', 'item_groups.id', '=', 'items.item_group_id')
+            ->join('categories', 'categories.id', '=', 'item_groups.category_id')
+            ->groupBy('categories.id', 'categories.name')
+            ->orderByDesc('total')
+            ->select('categories.name', DB::raw('COUNT(items.id) as total'))
+            ->get()
+            ->map(fn ($row) => ['name' => $row->name, 'total' => (int) $row->total])
+            ->values();
+    }
+
+    /**
+     * @return Collection<int, array{name: string, total: int}>
+     */
+    private function byAffiliation(): Collection
+    {
+        return DB::table('mutations')
+            ->join('affiliations', 'affiliations.id', '=', 'mutations.affiliation_id')
+            ->whereIn('mutations.type', ['handover', 'transfer'])
+            ->whereNull('mutations.returned_at')
+            ->whereNull('mutations.cancelled_at')
+            ->groupBy('affiliations.id', 'affiliations.name')
+            ->orderByDesc('total')
+            ->select('affiliations.name', DB::raw('COUNT(mutations.id) as total'))
+            ->get()
+            ->map(fn ($row) => ['name' => $row->name, 'total' => (int) $row->total])
+            ->values();
+    }
+
+    /**
+     * @return Collection<string, Collection<int, Mutation>>
+     */
+    private function latestMutationGroups(): Collection
+    {
         $latestTransactionNos = Mutation::query()
             ->select('transaction_no')
             ->selectRaw('MAX(mutation_date) as latest_date')
@@ -88,15 +199,27 @@ class DashboardController extends Controller
             ->pluck('transaction_no')
             ->all();
 
-        $mutationRows = Mutation::query()
+        return Mutation::query()
             ->whereIn('transaction_no', $latestTransactionNos)
             ->with(['item', 'employee', 'affiliation'])
             ->orderBy('id')
             ->get()
             ->groupBy('transaction_no');
+    }
 
-        $recentMutations = collect($latestTransactionNos)->map(function (string $transactionNo) use ($mutationRows) {
-            $rows = $mutationRows->get($transactionNo, collect());
+    /**
+     * @return Collection<int, array{
+     *     transaction_no: string,
+     *     type_label: string|null,
+     *     employee: string|null,
+     *     affiliation: string|null,
+     *     date: string|null,
+     *     items: array<int, string>
+     * }>
+     */
+    private function recentMutations(): Collection
+    {
+        return $this->latestMutationGroups()->map(function (Collection $rows, string $transactionNo) {
             $first = $rows->first();
 
             return [
@@ -107,21 +230,6 @@ class DashboardController extends Controller
                 'date' => $first?->mutation_date->format('d F Y'),
                 'items' => $rows->map(fn (Mutation $mutation) => $mutation->item?->name.' ('.$mutation->item?->code.')')->all(),
             ];
-        });
-
-        return Inertia::render('dashboard', [
-            'stats' => $stats,
-            'byCategory' => $byCategory,
-            'byAffiliation' => $byAffiliation,
-            'maintenance' => [
-                'year' => $year,
-                'quarter' => $quarter,
-                'total' => $maintenanceTotal,
-                'done' => $maintenanceDone,
-                'percentage' => $maintenancePercentage,
-                'late' => $late,
-            ],
-            'recentMutations' => $recentMutations,
-        ]);
+        })->values();
     }
 }

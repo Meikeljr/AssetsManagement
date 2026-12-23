@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ItemStatus;
 use App\Exports\ArrayExport;
+use App\Exports\ItemRows;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Color;
@@ -77,34 +78,14 @@ class ItemController extends Controller
     {
         $rows = [];
         $this->filteredQuery($request)
-            ->with(['itemGroup', 'vendor', 'color', 'activeMutation.employee'])
+            ->with(ItemRows::relations())
             ->get()
             ->each(function (Item $item, int $index) use (&$rows): void {
-                $rows[] = [
-                    $index + 1,
-                    $item->code,
-                    $item->name,
-                    $item->itemGroup?->name,
-                    $item->purchase_date->format('d F Y'),
-                    $item->price !== null ? (float) $item->price : '',
-                    $item->color?->name,
-                    $item->specification,
-                    $item->vendor?->name,
-                    $item->quality,
-                    $item->displayStatus(),
-                    $item->activeMutation?->employee?->name,
-                    $item->qr_generated_at !== null ? 'Ya' : 'Tidak',
-                    $item->disposed_at?->format('d F Y'),
-                    $item->disposal_reason,
-                ];
+                $rows[] = ItemRows::row($item, $index);
             });
 
         return Excel::download(
-            new ArrayExport([
-                'No', 'Kode Item', 'Item', 'Item Group', 'Tanggal Pembelian', 'Harga', 'Warna',
-                'Spesifikasi', 'Vendor', 'Kualitas', 'Status', 'Pemegang', 'QR Dibuat',
-                'Tanggal Pemusnahan', 'Alasan Pemusnahan',
-            ], $rows),
+            new ArrayExport(ItemRows::headings(), $rows, 'Penambahan Item'),
             'penambahan-item_'.now()->format('Y-m-d').'.xlsx'
         );
     }

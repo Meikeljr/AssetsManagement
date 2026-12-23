@@ -8,10 +8,11 @@ use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithFreezePane;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ArrayExport implements FromArray, ShouldAutoSize, WithEvents, WithFreezePane, WithHeadings, WithStyles
+class ArrayExport implements FromArray, ShouldAutoSize, WithEvents, WithFreezePane, WithHeadings, WithStyles, WithTitle
 {
     /**
      * @param  array<int, string>  $headings
@@ -20,6 +21,7 @@ class ArrayExport implements FromArray, ShouldAutoSize, WithEvents, WithFreezePa
     public function __construct(
         public readonly array $headings,
         public readonly array $rows,
+        public readonly string $title = 'Data',
     ) {}
 
     /**
@@ -41,6 +43,11 @@ class ArrayExport implements FromArray, ShouldAutoSize, WithEvents, WithFreezePa
     public function freezePane(): string
     {
         return 'A2';
+    }
+
+    public function title(): string
+    {
+        return $this->title;
     }
 
     /**

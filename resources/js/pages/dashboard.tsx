@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
-import AppLayout from '@/components/app-layout';
+import AppLayout, { ExportButton } from '@/components/app-layout';
 import { Badge, Card } from '@/components/ui';
 import { statusClass } from '@/lib/format';
+import { exportMethod as dashboardExport } from '@/routes/dashboard';
 import { index as mutationsIndex } from '@/routes/mutations';
 import { index as realizationIndex } from '@/routes/maintenance/realization';
 
@@ -107,7 +108,10 @@ export default function Dashboard({
     recentMutations,
 }: Props) {
     return (
-        <AppLayout title="Dashboard">
+        <AppLayout
+            title="Dashboard"
+            actions={<ExportButton href={dashboardExport().url} />}
+        >
             <div className="space-y-5">
                 <section aria-labelledby="ringkasan-aset">
                     <h2 id="ringkasan-aset" className="sr-only">

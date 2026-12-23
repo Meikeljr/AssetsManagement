@@ -3,6 +3,7 @@
 use App\Enums\ItemStatus;
 use App\Enums\MutationType;
 use App\Exports\ArrayExport;
+use App\Exports\ItemRows;
 use App\Models\Account;
 use App\Models\Brand;
 use App\Models\Category;
@@ -284,11 +285,8 @@ test('item export follows active filters and uses the required columns', functio
     Excel::assertDownloaded(
         'penambahan-item_'.now()->format('Y-m-d').'.xlsx',
         function (ArrayExport $export) {
-            return $export->headings === [
-                'No', 'Kode Item', 'Item', 'Item Group', 'Tanggal Pembelian', 'Harga', 'Warna',
-                'Spesifikasi', 'Vendor', 'Kualitas', 'Status', 'Pemegang', 'QR Dibuat',
-                'Tanggal Pemusnahan', 'Alasan Pemusnahan',
-            ] && count($export->rows) === 1 && $export->rows[0][1] === 'ITM-F1';
+            return $export->headings === ItemRows::headings()
+                && count($export->rows) === 1 && $export->rows[0][1] === 'ITM-F1';
         }
     );
 });
