@@ -4,15 +4,18 @@ namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithFreezePane;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ArrayExport implements FromArray, ShouldAutoSize, WithEvents, WithFreezePane, WithHeadings, WithStyles, WithTitle
+class ArrayExport implements FromArray, ShouldAutoSize, WithCustomValueBinder, WithEvents, WithFreezePane, WithHeadings, WithStyles, WithTitle
 {
     /**
      * @param  array<int, string>  $headings
@@ -23,6 +26,15 @@ class ArrayExport implements FromArray, ShouldAutoSize, WithEvents, WithFreezePa
         public readonly array $rows,
         public readonly string $title = 'Data',
     ) {}
+
+    /**
+     * All cells are stored as text so user-entered values starting with
+     * "=", "+", "-" or "@" cannot be interpreted as formulas when opened.
+     */
+    public function bindValue(Cell $cell, mixed $value): bool
+    {
+        return (new StringValueBinder)->bindValue($cell, $value);
+    }
 
     /**
      * @return array<int, array<int, mixed>>
