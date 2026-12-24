@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\Role;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -25,12 +26,9 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $account = $request->user();
-        $abilities = [
-            'manage_master', 'view_master', 'manage_accounts', 'manage_item_groups',
-            'manage_items', 'add_mutation', 'manage_mutations', 'export', 'export_reports',
-            'view_schedules', 'manage_schedules', 'fill_maintenance',
-            'manage_maintenance', 'view_realization',
-        ];
+        $abilities = array_values(array_unique(array_merge(
+            ...array_map(fn (Role $role) => $role->abilities(), Role::cases()),
+        )));
 
         return [
             ...parent::share($request),

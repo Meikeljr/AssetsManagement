@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['name', 'department_id', 'affiliation_id', 'location_id', 'phone', 'email', 'is_active'])]
@@ -63,17 +62,6 @@ class Employee extends Model
             ['id' => 'max'],
             fn (Builder $query) => $query->active()
         );
-    }
-
-    /**
-     * @return HasManyThrough<Item, Mutation, $this>
-     */
-    public function heldItems(): HasManyThrough
-    {
-        return $this->hasManyThrough(Item::class, Mutation::class)
-            ->whereIn('mutations.type', ['handover', 'transfer'])
-            ->whereNull('mutations.returned_at')
-            ->whereNull('mutations.cancelled_at');
     }
 
     /**

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Item;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
@@ -14,25 +13,16 @@ class ItemQrController extends Controller
 {
     public function create(Request $request): Response|RedirectResponse
     {
-        $items = DB::transaction(function () {
-            $pending = Item::query()
-                ->whereNull('qr_generated_at')
-                ->orderBy('code')
-                ->lockForUpdate()
-                ->get();
+        $pending = Item::query()
+            ->whereNull('qr_generated_at')
+            ->orderBy('code')
+            ->get();
 
-            foreach ($pending as $item) {
-                $item->update(['qr_generated_at' => now()]);
-            }
-
-            return $pending;
-        });
-
-        if ($items->isEmpty()) {
+        if ($pending->isEmpty()) {
             return back()->with('success', 'Semua item sudah memiliki QR.');
         }
 
-        $labels = $items->map(fn (Item $item) => [
+        $labels = $pending->map(fn (Item $item) => [
             'id' => $item->id,
             'code' => $item->code,
             'name' => $item->name,
@@ -41,6 +31,11 @@ class ItemQrController extends Controller
                 route('scan', ['code' => $item->code], absolute: true)
             ),
         ])->values();
+
+        Item::query()
+            ->whereKey($pending->pluck('id')->all())
+            ->whereNull('qr_generated_at')
+            ->update(['qr_generated_at' => now()]);
 
         return Inertia::render('items/qr-labels', [
             'labels' => $labels,

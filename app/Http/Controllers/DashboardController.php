@@ -137,15 +137,20 @@ class DashboardController extends Controller
      */
     private function stats(): array
     {
+        $row = Item::query()
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw("SUM(CASE WHEN status = ? AND quality = 'Baik' THEN 1 ELSE 0 END) as available", [ItemStatus::Available->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as used', [ItemStatus::Used->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as repair', [ItemStatus::Repair->value])
+            ->selectRaw("SUM(CASE WHEN quality != 'Baik' THEN 1 ELSE 0 END) as damaged")
+            ->first();
+
         return [
-            'total' => Item::query()->count(),
-            'available' => Item::query()
-                ->where('status', ItemStatus::Available->value)
-                ->where('quality', 'Baik')
-                ->count(),
-            'used' => Item::query()->where('status', ItemStatus::Used->value)->count(),
-            'repair' => Item::query()->where('status', ItemStatus::Repair->value)->count(),
-            'damaged' => Item::query()->where('quality', '!=', 'Baik')->count(),
+            'total' => (int) $row->total,
+            'available' => (int) $row->available,
+            'used' => (int) $row->used,
+            'repair' => (int) $row->repair,
+            'damaged' => (int) $row->damaged,
         ];
     }
 

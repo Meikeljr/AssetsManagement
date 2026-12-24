@@ -1,48 +1,33 @@
 import { router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/components/app-layout';
-import { DataTable, FilterSelect, type Column } from '@/components/data-table';
 import { FormModal } from '@/components/modal';
-import {
-    ActionIconButton,
-    ActionIconLink,
-    Alert,
-    Badge,
-    Button,
-    Field,
-    inputClass,
-} from '@/components/ui';
+import { Alert, Badge, Button, Field, inputClass } from '@/components/ui';
 import { statusClass } from '@/lib/format';
-import { index, store, update } from '@/routes/maintenance/schedules';
-import { form as maintenanceForm } from '@/routes/maintenance';
-import type { Paginated } from '@/types';
+import { index, store } from '@/routes/maintenance/schedules';
 
-type ScheduleRow = {
-    id: number;
-    employee: { id: number | null; name: string | null };
-    location: string | null;
-    department: string | null;
-    item: { id: number | null; name: string | null; code: string | null };
-    planned_date: string;
-    planned_date_formatted: string;
-    technician: { id: number; username: string } | null;
-    year: number;
-    quarter: number;
+type Cell = {
     status: string;
-    status_label: string;
-    is_locked: boolean;
+    label: string;
+} | null;
+
+type Row = {
+    id: number | null;
+    name: string;
+    department: string | null;
+    location: string | null;
+    cells: Cell[];
 };
 
 type Filters = {
-    search: string;
-    year: number | null;
-    quarter: number | null;
+    year: number;
+    quarter: number;
     location_id: number | null;
-    per_page: number;
 };
 
 type Props = {
-    schedules: Paginated<ScheduleRow>;
+    rows: Row[];
+    months: string[];
     filters: Filters;
     options: {
         years: number[];
@@ -57,42 +42,26 @@ type Props = {
     canManage: boolean;
 };
 
-type CreateFormData = {
+type GenerateFormData = {
     year: string;
     quarter: string;
     location_id: string;
-    planned_date: string;
     technician_id: string;
 };
-
-type EditFormData = {
-    planned_date: string;
-    technician_id: string;
-};
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 export default function MaintenanceSchedules({
-    schedules,
+    rows,
+    months,
     filters,
     options,
     canManage,
 }: Props) {
-    const currentYear = new Date().getFullYear();
-    const currentQuarter = Math.ceil((new Date().getMonth() + 1) / 3);
-    const [createOpen, setCreateOpen] = useState(false);
-    const [editing, setEditing] = useState<ScheduleRow | null>(null);
+    const [generateOpen, setGenerateOpen] = useState(false);
 
-    const createForm = useForm<CreateFormData>({
-        year: String(currentYear),
-        quarter: String(currentQuarter),
-        location_id: '',
-        planned_date: today(),
-        technician_id: '',
-    });
-
-    const editForm = useForm<EditFormData>({
-        planned_date: '',
+    const generateForm = useForm<GenerateFormData>({
+        year: String(filters.year),
+        quarter: String(filters.quarter),
+        location_id: filters.location_id ? String(filters.location_id) : '',
         technician_id: '',
     });
 
@@ -100,158 +69,35 @@ export default function MaintenanceSchedules({
         router.get(
             index().url,
             {
-                ...(filters.search ? { search: filters.search } : {}),
-                ...(filters.year ? { year: filters.year } : {}),
-                ...(filters.quarter ? { quarter: filters.quarter } : {}),
-                ...(filters.location_id
-                    ? { location_id: filters.location_id }
-                    : {}),
-                per_page: filters.per_page,
-                ...(key === 'search'
-                    ? { search: value || undefined }
-                    : key === 'year'
-                      ? { year: value || undefined }
-                      : key === 'quarter'
-                        ? { quarter: value || undefined }
-                        : key === 'location_id'
-                          ? { location_id: value || undefined }
-                          : {}),
+                year: key === 'year' ? value || undefined : filters.year,
+                quarter:
+                    key === 'quarter' ? value || undefined : filters.quarter,
+                location_id:
+                    key === 'location_id'
+                        ? value || undefined
+                        : filters.location_id || undefined,
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
 
-    const openCreate = () => {
-        createForm.setData({
-            year: String(currentYear),
-            quarter: String(currentQuarter),
-            location_id: '',
-            planned_date: today(),
+    const openGenerate = () => {
+        generateForm.setData({
+            year: String(filters.year),
+            quarter: String(filters.quarter),
+            location_id: filters.location_id ? String(filters.location_id) : '',
             technician_id: '',
         });
-        createForm.clearErrors();
-        setCreateOpen(true);
+        generateForm.clearErrors();
+        setGenerateOpen(true);
     };
 
-    const submitCreate = () => {
-        createForm.post(store().url, {
+    const submitGenerate = () => {
+        generateForm.post(store().url, {
             preserveScroll: true,
-            onSuccess: () => setCreateOpen(false),
+            onSuccess: () => setGenerateOpen(false),
         });
     };
-
-    const openEdit = (row: ScheduleRow) => {
-        setEditing(row);
-        editForm.setData({
-            planned_date: row.planned_date,
-            technician_id: row.technician ? String(row.technician.id) : '',
-        });
-        editForm.clearErrors();
-    };
-
-    const submitEdit = () => {
-        if (!editing) {
-            return;
-        }
-        editForm.put(update(editing.id).url, {
-            preserveScroll: true,
-            onSuccess: () => setEditing(null),
-        });
-    };
-
-    const columns: Column<ScheduleRow>[] = [
-        {
-            key: 'employee',
-            label: 'Pengguna',
-            render: (row) => (
-                <div>
-                    <p className="font-medium text-ink-900">
-                        {row.employee.name ?? '-'}
-                    </p>
-                </div>
-            ),
-        },
-        {
-            key: 'location',
-            label: 'Lokasi',
-            render: (row) => row.location ?? '-',
-        },
-        {
-            key: 'department',
-            label: 'Departemen',
-            render: (row) => row.department ?? '-',
-        },
-        {
-            key: 'item',
-            label: 'Aset',
-            render: (row) => (
-                <div>
-                    <p className="text-ink-800">{row.item.name ?? '-'}</p>
-                    <p className="font-mono text-[11px] text-ink-600">
-                        {row.item.code ?? '-'}
-                    </p>
-                </div>
-            ),
-        },
-        {
-            key: 'planned_date',
-            label: 'Tanggal Rencana',
-            render: (row) => (
-                <div>
-                    <p className="whitespace-nowrap text-ink-800">
-                        {row.planned_date_formatted}
-                    </p>
-                    <p className="numeric text-[11px] text-ink-600">
-                        {row.year} / Q{row.quarter}
-                    </p>
-                </div>
-            ),
-        },
-        {
-            key: 'technician',
-            label: 'Teknisi',
-            render: (row) => row.technician?.username ?? '-',
-        },
-        {
-            key: 'status',
-            label: 'Status',
-            render: (row) => (
-                <Badge className={statusClass(row.status_label)}>
-                    {row.status_label}
-                </Badge>
-            ),
-        },
-        {
-            key: 'actions',
-            label: 'Actions',
-            render: (row) => (
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {canManage && (
-                        <ActionIconButton
-                            icon="edit"
-                            label={`Edit jadwal maintenance ${row.employee.name ?? ''}`}
-                            variant="primary"
-                            disabled={row.is_locked}
-                            title={
-                                row.is_locked
-                                    ? 'Jadwal terkunci karena sudah direalisasikan'
-                                    : undefined
-                            }
-                            onClick={() => openEdit(row)}
-                        />
-                    )}
-                    {!row.is_locked && (
-                        <ActionIconLink
-                            href={maintenanceForm(row.id).url}
-                            icon="form"
-                            label={`Buka form maintenance ${row.employee.name ?? ''}`}
-                            variant="secondary"
-                        />
-                    )}
-                </div>
-            ),
-        },
-    ];
 
     return (
         <AppLayout
@@ -259,7 +105,7 @@ export default function MaintenanceSchedules({
             breadcrumb={['Maintenance']}
             actions={
                 canManage ? (
-                    <Button onClick={openCreate}>
+                    <Button onClick={openGenerate}>
                         <svg
                             viewBox="0 0 24 24"
                             fill="none"
@@ -271,89 +117,188 @@ export default function MaintenanceSchedules({
                         >
                             <path d="M12 5v14M5 12h14" />
                         </svg>
-                        Buat Jadwal Massal
+                        Generate Jadwal
                     </Button>
                 ) : undefined
             }
         >
-            <DataTable
-                columns={columns}
-                paginator={schedules}
-                filters={{ ...filters }}
-                url={index().url}
-                searchPlaceholder="Cari pengguna, aset, lokasi..."
-                extraFilters={
-                    <>
-                        <FilterSelect
-                            ariaLabel="Filter tahun"
-                            placeholder="Semua Tahun"
-                            value={filters.year ? String(filters.year) : ''}
-                            onChange={(value) => applyFilter('year', value)}
-                            options={options.years.map((year) => ({
-                                value: String(year),
-                                label: String(year),
-                            }))}
-                        />
-                        <FilterSelect
-                            ariaLabel="Filter triwulan"
-                            placeholder="Semua Triwulan"
-                            value={
-                                filters.quarter ? String(filters.quarter) : ''
+            <section className="overflow-hidden rounded-lg border border-ink-200 bg-white">
+                <div className="flex flex-wrap items-end gap-3 border-b border-ink-200 p-3">
+                    <Field label="Tahun" className="min-w-28">
+                        <select
+                            className={inputClass}
+                            value={String(filters.year)}
+                            onChange={(event) =>
+                                applyFilter('year', event.target.value)
                             }
-                            onChange={(value) => applyFilter('quarter', value)}
-                            options={[
-                                { value: '1', label: 'Q1 (Jan - Mar)' },
-                                { value: '2', label: 'Q2 (Apr - Jun)' },
-                                { value: '3', label: 'Q3 (Jul - Sep)' },
-                                { value: '4', label: 'Q4 (Okt - Des)' },
-                            ]}
-                        />
-                        <FilterSelect
-                            ariaLabel="Filter lokasi"
-                            placeholder="Semua Lokasi"
+                        >
+                            {options.years.map((year) => (
+                                <option key={year} value={String(year)}>
+                                    {year}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                    <Field label="Triwulan" className="min-w-40">
+                        <select
+                            className={inputClass}
+                            value={String(filters.quarter)}
+                            onChange={(event) =>
+                                applyFilter('quarter', event.target.value)
+                            }
+                        >
+                            <option value="1">Q1 (Jan - Mar)</option>
+                            <option value="2">Q2 (Apr - Jun)</option>
+                            <option value="3">Q3 (Jul - Sep)</option>
+                            <option value="4">Q4 (Okt - Des)</option>
+                        </select>
+                    </Field>
+                    <Field label="Lokasi" className="min-w-52">
+                        <select
+                            className={inputClass}
                             value={
                                 filters.location_id
                                     ? String(filters.location_id)
                                     : ''
                             }
-                            onChange={(value) =>
-                                applyFilter('location_id', value)
+                            onChange={(event) =>
+                                applyFilter('location_id', event.target.value)
                             }
-                            options={options.locations.map((location) => ({
-                                value: String(location.id),
-                                label: location.name,
-                            }))}
-                        />
-                    </>
-                }
-            />
+                        >
+                            <option value="">Semua Lokasi</option>
+                            {options.locations.map((location) => (
+                                <option key={location.id} value={location.id}>
+                                    {location.code} - {location.name}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                </div>
+
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[560px] text-left text-sm">
+                        <caption className="sr-only">
+                            Matriks jadwal maintenance per triwulan
+                        </caption>
+                        <thead className="bg-paper-50 text-xs text-ink-700">
+                            <tr>
+                                <th
+                                    scope="col"
+                                    className="w-14 border-b border-ink-200 px-3 py-2.5 text-center font-semibold"
+                                >
+                                    No
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="border-b border-ink-200 px-3 py-2.5 font-semibold"
+                                >
+                                    Pengguna
+                                </th>
+                                {months.map((month) => (
+                                    <th
+                                        key={month}
+                                        scope="col"
+                                        className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold"
+                                    >
+                                        {month}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-ink-100">
+                            {rows.length === 0 ? (
+                                <tr>
+                                    <td
+                                        colSpan={months.length + 2}
+                                        className="px-4 py-10 text-center"
+                                    >
+                                        <div className="mx-auto flex max-w-sm flex-col items-center gap-1">
+                                            <p className="font-semibold text-ink-800">
+                                                Belum ada jadwal.
+                                            </p>
+                                            <p className="text-sm text-ink-600">
+                                                Pilih tahun, triwulan, dan lokasi,
+                                                lalu Generate Jadwal untuk membuat
+                                                jadwal pengguna.
+                                            </p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ) : (
+                                rows.map((row, rowIndex) => (
+                                    <tr
+                                        key={row.id ?? rowIndex}
+                                        className="align-top even:bg-paper-50/50 hover:bg-paper-50"
+                                    >
+                                        <td className="numeric px-3 py-3 text-center text-ink-600">
+                                            {rowIndex + 1}
+                                        </td>
+                                        <td className="px-3 py-3">
+                                            <p className="font-medium text-ink-900">
+                                                {row.name}
+                                            </p>
+                                            <p className="text-[11px] text-ink-600">
+                                                {row.department ?? '-'}
+                                            </p>
+                                        </td>
+                                        {row.cells.map((cell, cellIndex) => (
+                                            <td
+                                                key={cellIndex}
+                                                className="px-3 py-3 text-center"
+                                            >
+                                                {cell ? (
+                                                    <Badge
+                                                        className={statusClass(
+                                                            cell.label,
+                                                        )}
+                                                    >
+                                                        {cell.label}
+                                                    </Badge>
+                                                ) : (
+                                                    <span className="text-ink-400">
+                                                        -
+                                                    </span>
+                                                )}
+                                            </td>
+                                        ))}
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
             <FormModal
-                open={createOpen}
-                title="Buat Jadwal Massal"
-                onClose={() => setCreateOpen(false)}
-                onSubmit={submitCreate}
-                processing={createForm.processing}
-                submitLabel="Buat Jadwal"
+                open={generateOpen}
+                title="Generate Jadwal Maintenance"
+                onClose={() => setGenerateOpen(false)}
+                onSubmit={submitGenerate}
+                processing={generateForm.processing}
+                submitLabel="Generate Jadwal"
                 widthClass="max-w-xl"
             >
                 <Alert tone="neutral">
                     Jadwal dibuat untuk semua pengguna aktif di lokasi terpilih
-                    yang sedang memegang aset. Satu aset hanya memiliki satu
-                    jadwal per triwulan; jadwal yang sudah ada akan dilewati.
+                    yang sedang memegang aset, lalu disebar merata ke tiga bulan
+                    dalam triwulan. Satu aset hanya memiliki satu jadwal per
+                    triwulan; jadwal yang sudah ada akan dilewati.
                 </Alert>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <Field
                         label="Tahun"
                         required
-                        error={createForm.errors.year}
+                        error={generateForm.errors.year}
                     >
                         <input
                             type="number"
                             className={inputClass}
-                            value={createForm.data.year}
+                            value={generateForm.data.year}
                             onChange={(event) =>
-                                createForm.setData('year', event.target.value)
+                                generateForm.setData(
+                                    'year',
+                                    event.target.value,
+                                )
                             }
                             min={2000}
                             max={2100}
@@ -362,13 +307,13 @@ export default function MaintenanceSchedules({
                     <Field
                         label="Triwulan"
                         required
-                        error={createForm.errors.quarter}
+                        error={generateForm.errors.quarter}
                     >
                         <select
                             className={inputClass}
-                            value={createForm.data.quarter}
+                            value={generateForm.data.quarter}
                             onChange={(event) =>
-                                createForm.setData(
+                                generateForm.setData(
                                     'quarter',
                                     event.target.value,
                                 )
@@ -383,13 +328,13 @@ export default function MaintenanceSchedules({
                     <Field
                         label="Lokasi Pengguna"
                         required
-                        error={createForm.errors.location_id}
+                        error={generateForm.errors.location_id}
                     >
                         <select
                             className={inputClass}
-                            value={createForm.data.location_id}
+                            value={generateForm.data.location_id}
                             onChange={(event) =>
-                                createForm.setData(
+                                generateForm.setData(
                                     'location_id',
                                     event.target.value,
                                 )
@@ -404,32 +349,15 @@ export default function MaintenanceSchedules({
                         </select>
                     </Field>
                     <Field
-                        label="Tanggal Rencana"
-                        required
-                        error={createForm.errors.planned_date}
-                    >
-                        <input
-                            type="date"
-                            className={inputClass}
-                            value={createForm.data.planned_date}
-                            onChange={(event) =>
-                                createForm.setData(
-                                    'planned_date',
-                                    event.target.value,
-                                )
-                            }
-                        />
-                    </Field>
-                    <Field
                         label="Teknisi"
-                        error={createForm.errors.technician_id}
+                        error={generateForm.errors.technician_id}
                         className="sm:col-span-2"
                     >
                         <select
                             className={inputClass}
-                            value={createForm.data.technician_id}
+                            value={generateForm.data.technician_id}
                             onChange={(event) =>
-                                createForm.setData(
+                                generateForm.setData(
                                     'technician_id',
                                     event.target.value,
                                 )
@@ -447,55 +375,6 @@ export default function MaintenanceSchedules({
                         </select>
                     </Field>
                 </div>
-            </FormModal>
-
-            <FormModal
-                open={editing !== null}
-                title="Edit Jadwal Maintenance"
-                onClose={() => setEditing(null)}
-                onSubmit={submitEdit}
-                processing={editForm.processing}
-                widthClass="max-w-lg"
-            >
-                {editing && (
-                    <Alert tone="neutral">
-                        {editing.employee.name} / {editing.item.name} (
-                        {editing.item.code}) / {editing.year} Q{editing.quarter}
-                    </Alert>
-                )}
-                <Field
-                    label="Tanggal Rencana"
-                    required
-                    error={editForm.errors.planned_date}
-                >
-                    <input
-                        type="date"
-                        className={inputClass}
-                        value={editForm.data.planned_date}
-                        onChange={(event) =>
-                            editForm.setData('planned_date', event.target.value)
-                        }
-                    />
-                </Field>
-                <Field label="Teknisi" error={editForm.errors.technician_id}>
-                    <select
-                        className={inputClass}
-                        value={editForm.data.technician_id}
-                        onChange={(event) =>
-                            editForm.setData(
-                                'technician_id',
-                                event.target.value,
-                            )
-                        }
-                    >
-                        <option value="">Belum ditentukan</option>
-                        {options.technicians.map((technician) => (
-                            <option key={technician.id} value={technician.id}>
-                                {technician.username} ({technician.email})
-                            </option>
-                        ))}
-                    </select>
-                </Field>
             </FormModal>
         </AppLayout>
     );

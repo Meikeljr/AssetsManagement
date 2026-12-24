@@ -73,7 +73,7 @@ class MaintenanceSchedule extends Model
             return 'done';
         }
 
-        if ($this->status === 'draft' || $this->record()->exists()) {
+        if ($this->status === 'draft' || ($this->relationLoaded('record') ? $this->record !== null : $this->record()->exists())) {
             return 'draft';
         }
 

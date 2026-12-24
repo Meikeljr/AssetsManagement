@@ -111,44 +111,54 @@ test('maintenance pages follow role permissions', function () {
     $this->actingAs($this->admin)->get(route('maintenance.realization.export'))->assertOk();
 });
 
-test('schedule index filters by year, quarter, location and search', function () {
+test('schedule index renders a quarterly matrix grouped by employee', function () {
     $otherLocation = Location::factory()->create(['name' => 'Site Lain']);
     $employeeA = Employee::factory()->create(['name' => 'Andi Filter', 'location_id' => $this->location->id, 'department_id' => $this->department->id]);
     $employeeB = Employee::factory()->create(['name' => 'Budi Filter', 'location_id' => $otherLocation->id]);
     $itemA = Item::factory()->create(['code' => 'ITM-SCH-A']);
     $itemB = Item::factory()->create(['code' => 'ITM-SCH-B']);
-    $itemC = Item::factory()->create(['code' => 'ITM-SCH-C']);
 
-    maintenanceScheduleFor($employeeA, $itemA, ['planned_date' => '2026-11-15', 'year' => 2026, 'quarter' => 4, 'technician_id' => $this->technician->id]);
-    maintenanceScheduleFor($employeeB, $itemB, ['planned_date' => '2026-11-15', 'year' => 2026, 'quarter' => 4]);
-    maintenanceScheduleFor($employeeA, $itemC, ['planned_date' => '2026-02-15', 'year' => 2026, 'quarter' => 1]);
+    maintenanceScheduleFor($employeeA, $itemA, ['planned_date' => '2027-02-15', 'year' => 2027, 'quarter' => 1, 'technician_id' => $this->technician->id]);
+    maintenanceScheduleFor($employeeB, $itemB, ['planned_date' => '2027-02-15', 'year' => 2027, 'quarter' => 1]);
 
     $this->actingAs($this->technician)
         ->get(route('maintenance.schedules.index', [
-            'year' => 2026,
-            'quarter' => 4,
+            'year' => 2027,
+            'quarter' => 1,
             'location_id' => $this->location->id,
         ]))
         ->assertInertia(fn (Assert $page) => $page
             ->component('maintenance/schedules')
-            ->has('schedules.data', 1)
-            ->where('schedules.data.0.item.code', 'ITM-SCH-A')
-            ->where('schedules.data.0.employee.name', 'Andi Filter')
-            ->where('schedules.data.0.location', 'Site Sei Lais')
-            ->where('schedules.data.0.department', 'IT')
-            ->where('schedules.data.0.technician.username', 'teknisi-satu')
-            ->where('schedules.data.0.status', 'late')
-            ->where('schedules.data.0.status_label', 'Terlambat')
-            ->where('schedules.data.0.is_locked', false)
+            ->where('months.0', 'Januari')
+            ->where('months.1', 'Februari')
+            ->where('months.2', 'Maret')
+            ->has('rows', 1)
+            ->where('rows.0.name', 'Andi Filter')
+            ->where('rows.0.department', 'IT')
+            ->where('rows.0.location', 'Site Sei Lais')
+            ->where('rows.0.cells.0', null)
+            ->where('rows.0.cells.1.status', 'scheduled')
+            ->where('rows.0.cells.1.label', 'Terjadwal')
+            ->where('rows.0.cells.2', null)
             ->where('canManage', false)
         );
 
     $this->actingAs($this->admin)
-        ->get(route('maintenance.schedules.index', ['search' => 'Andi Filter', 'year' => 2026]))
+        ->get(route('maintenance.schedules.index', ['year' => 2027, 'quarter' => 1]))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('schedules.data', 2)
+            ->has('rows', 2)
             ->where('canManage', true)
         );
+});
+
+test('schedule index falls back to the current quarter for an out-of-range quarter', function () {
+    $this->actingAs($this->technician)
+        ->get(route('maintenance.schedules.index', ['year' => 2027, 'quarter' => 5]))
+        ->assertOk();
+
+    $this->actingAs($this->technician)
+        ->get(route('maintenance.schedules.index', ['year' => 2027, 'quarter' => -1]))
+        ->assertOk();
 });
 
 test('admin can create bulk schedules for active holders in a location', function () {
@@ -172,7 +182,6 @@ test('admin can create bulk schedules for active holders in a location', functio
         'year' => 2027,
         'quarter' => 1,
         'location_id' => $location->id,
-        'planned_date' => '2027-02-15',
         'technician_id' => $this->technician->id,
     ];
 
@@ -193,6 +202,11 @@ test('admin can create bulk schedules for active holders in a location', functio
     $this->assertDatabaseMissing('maintenance_schedules', ['item_id' => $itemInactive->id]);
     $this->assertDatabaseMissing('maintenance_schedules', ['item_id' => $itemOther->id]);
 
+    $scheduleA = MaintenanceSchedule::query()->where('item_id', $itemA->id)->firstOrFail();
+    $scheduleB = MaintenanceSchedule::query()->where('item_id', $itemB->id)->firstOrFail();
+    expect($scheduleA->planned_date->month)->toBe(1)
+        ->and($scheduleB->planned_date->month)->toBe(2);
+
     $this->actingAs($this->admin)
         ->post(route('maintenance.schedules.store'), $payload)
         ->assertSessionHas('success', '0 jadwal dibuat, 2 dilewati karena sudah dijadwalkan pada triwulan yang sama.');
@@ -200,7 +214,7 @@ test('admin can create bulk schedules for active holders in a location', functio
     expect(MaintenanceSchedule::query()->count())->toBe(2);
 
     $this->actingAs($this->admin)
-        ->post(route('maintenance.schedules.store'), [...$payload, 'quarter' => 2, 'planned_date' => '2027-05-15'])
+        ->post(route('maintenance.schedules.store'), [...$payload, 'quarter' => 2])
         ->assertSessionHas('success');
 
     expect(MaintenanceSchedule::query()->count())->toBe(4);
@@ -212,7 +226,6 @@ test('bulk schedule reports when no active holder exists and validates inputs', 
             'year' => 2027,
             'quarter' => 1,
             'location_id' => $this->location->id,
-            'planned_date' => '2027-02-15',
         ])
         ->assertSessionHas('error');
 
@@ -221,10 +234,9 @@ test('bulk schedule reports when no active holder exists and validates inputs', 
             'year' => 2027,
             'quarter' => 5,
             'location_id' => 999999,
-            'planned_date' => 'not-a-date',
             'technician_id' => $this->admin->id,
         ])
-        ->assertSessionHasErrors(['quarter', 'location_id', 'planned_date', 'technician_id']);
+        ->assertSessionHasErrors(['quarter', 'location_id', 'technician_id']);
 });
 
 test('schedule date and technician can be updated unless the form is submitted', function () {
@@ -252,6 +264,13 @@ test('schedule date and technician can be updated unless the form is submitted',
             'technician_id' => $this->viewer->id,
         ])
         ->assertSessionHasErrors('technician_id');
+
+    $this->actingAs($this->admin)
+        ->put(route('maintenance.schedules.update', $schedule), [
+            'planned_date' => '2027-04-15',
+            'technician_id' => $this->technician->id,
+        ])
+        ->assertSessionHasErrors('planned_date');
 
     $record = MaintenanceRecord::query()->create([
         'schedule_id' => $schedule->id,

@@ -59,7 +59,7 @@ class LoginController extends Controller
                 $account->locked_until = now()->addMinutes(self::LOCK_MINUTES);
                 $account->failed_login_attempts = 0;
             }
-            $account->save();
+            $account->saveQuietly();
 
             throw ValidationException::withMessages(['identifier' => $genericError]);
         }
@@ -68,7 +68,7 @@ class LoginController extends Controller
             $account->locked_until = null;
         }
         $account->failed_login_attempts = 0;
-        $account->save();
+        $account->saveQuietly();
 
         Auth::login($account);
         $request->session()->regenerate();

@@ -95,7 +95,6 @@ class ItemGroupController extends Controller
                 'vendor' => $item->vendor?->name,
                 'quality' => $item->quality,
                 'status' => $item->displayStatus(),
-                'status_class' => $item->displayStatusClass(),
                 'holder' => $item->activeMutation?->employee?->name,
             ]);
 

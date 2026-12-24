@@ -119,7 +119,7 @@ class ReportService
             'vendor' => $this->vendorReport($filters, $perPage),
             'category' => $this->categoryReport($filters, $perPage),
             'affiliation' => $this->affiliationReport($filters, $perPage),
-            'history-item', 'history-user' => $this->historyReport($type, $filters, $perPage),
+            'history-item', 'history-user' => $this->historyReport($filters, $perPage),
         };
     }
 
@@ -352,32 +352,25 @@ class ReportService
     /**
      * @param  array{search: string, start: ?string, end: ?string, sort: string, direction: string}  $filters
      */
-    private function historyReport(string $type, array $filters, int $perPage): LengthAwarePaginator
+    private function historyReport(array $filters, int $perPage): LengthAwarePaginator
     {
-        $sort = $filters['sort'] === 'mutation_date' ? 'mutation_date' : 'mutation_date';
         $search = $filters['search'];
 
         $paginator = Mutation::query()
             ->with(['item.itemGroup', 'employee', 'affiliation'])
             ->when($filters['start'], fn (Builder $q) => $q->whereDate('mutation_date', '>=', $filters['start']))
             ->when($filters['end'], fn (Builder $q) => $q->whereDate('mutation_date', '<=', $filters['end']))
-            ->when($search !== '', function (Builder $q) use ($search, $type) {
-                $q->where(function (Builder $inner) use ($search, $type) {
+            ->when($search !== '', function (Builder $q) use ($search) {
+                $q->where(function (Builder $inner) use ($search) {
                     $inner->where('transaction_no', 'like', "%{$search}%")
                         ->orWhereHas('item', fn (Builder $item) => $item
                             ->where('code', 'like', "%{$search}%")
                             ->orWhere('name', 'like', "%{$search}%")
-                            ->orWhereHas('itemGroup', fn (Builder $group) => $group->where('name', 'like', "%{$search}%")));
-
-                    if ($type === 'history-item') {
-                        $inner->orWhereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%"));
-                    } else {
-                        $inner->orWhereHas('employee', fn (Builder $e) => $e
-                            ->where('name', 'like', "%{$search}%"));
-                    }
+                            ->orWhereHas('itemGroup', fn (Builder $group) => $group->where('name', 'like', "%{$search}%")))
+                        ->orWhereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%"));
                 });
             })
-            ->orderBy($sort, $filters['direction'])
+            ->orderBy('mutation_date', $filters['direction'])
             ->orderBy('id', $filters['direction'])
             ->paginate($perPage);
 

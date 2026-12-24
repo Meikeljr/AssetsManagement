@@ -25,7 +25,6 @@ type Props = {
         vendor: string | null;
         quality: string;
         status: string;
-        status_class: string;
         holder: string | null;
     }[];
     canManage: boolean;

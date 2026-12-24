@@ -100,21 +100,6 @@ class Item extends Model
         return $this->hasMany(MaintenanceSchedule::class);
     }
 
-    public function isAvailable(): bool
-    {
-        return $this->status === ItemStatus::Available && $this->quality === 'Baik';
-    }
-
-    public function canBeHandedOver(): bool
-    {
-        return $this->isAvailable();
-    }
-
-    public function canBeTransferred(): bool
-    {
-        return $this->status === ItemStatus::Used && $this->quality === 'Baik';
-    }
-
     public function displayStatus(): string
     {
         if ($this->status === ItemStatus::Available && $this->quality !== 'Baik') {
@@ -122,14 +107,5 @@ class Item extends Model
         }
 
         return $this->status->label();
-    }
-
-    public function displayStatusClass(): string
-    {
-        if ($this->status === ItemStatus::Available && $this->quality !== 'Baik') {
-            return 'bg-red-100 text-red-700 border-red-200';
-        }
-
-        return $this->status->badgeClass();
     }
 }

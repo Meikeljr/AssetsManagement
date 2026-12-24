@@ -7,9 +7,12 @@ use App\Models\Account;
 use App\Models\Location;
 use App\Models\MaintenanceSchedule;
 use App\Models\Mutation;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -19,67 +22,53 @@ class MaintenanceScheduleController extends Controller
 {
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->string('search'));
-        $year = $request->integer('year') ?: null;
-        $quarter = $request->integer('quarter') ?: null;
+        $year = $request->integer('year') ?: (int) now()->format('Y');
+        $quarter = $request->integer('quarter') ?: (int) ceil(now()->month / 3);
+        if (! in_array($quarter, [1, 2, 3, 4], true)) {
+            $quarter = (int) ceil(now()->month / 3);
+        }
         $locationId = $request->integer('location_id') ?: null;
-        $perPage = $this->perPage($request);
 
-        $query = MaintenanceSchedule::query()
-            ->with(['employee.department', 'employee.location', 'item', 'technician', 'record'])
-            ->when($search !== '', function (Builder $q) use ($search) {
-                $q->where(function (Builder $inner) use ($search) {
-                    $inner->whereHas('employee', fn (Builder $e) => $e->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('employee.location', fn (Builder $l) => $l->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('item', fn (Builder $i) => $i->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"))
-                        ->orWhereHas('technician', fn (Builder $t) => $t->where('username', 'like', "%{$search}%"));
-                });
-            })
-            ->when($year, fn (Builder $q) => $q->where('year', $year))
-            ->when($quarter, fn (Builder $q) => $q->where('quarter', $quarter))
+        $months = $this->quarterMonths($quarter);
+
+        $schedules = MaintenanceSchedule::query()
+            ->with(['employee.department', 'employee.location', 'record'])
+            ->where('year', $year)
+            ->where('quarter', $quarter)
             ->when($locationId, fn (Builder $q) => $q->whereHas('employee', fn (Builder $e) => $e->where('location_id', $locationId)))
-            ->orderBy('planned_date')
-            ->orderBy('id');
+            ->orderBy('id')
+            ->get();
 
-        $paginator = $query->paginate($perPage)->withQueryString();
+        $rows = $schedules
+            ->groupBy('employee_id')
+            ->map(function (Collection $group) use ($months): array {
+                $employee = $group->first()->employee;
 
-        $paginator->through(fn (MaintenanceSchedule $schedule) => [
-            'id' => $schedule->id,
-            'employee' => [
-                'id' => $schedule->employee?->id,
-                'name' => $schedule->employee?->name,
-            ],
-            'location' => $schedule->employee?->location?->name,
-            'department' => $schedule->employee?->department?->name,
-            'item' => [
-                'id' => $schedule->item?->id,
-                'name' => $schedule->item?->name,
-                'code' => $schedule->item?->code,
-            ],
-            'planned_date' => $schedule->planned_date->toDateString(),
-            'planned_date_formatted' => $schedule->planned_date->format('d F Y'),
-            'technician' => $schedule->technician === null ? null : [
-                'id' => $schedule->technician->id,
-                'username' => $schedule->technician->username,
-            ],
-            'year' => $schedule->year,
-            'quarter' => $schedule->quarter,
-            'status' => $schedule->effective_status,
-            'status_label' => $schedule->effectiveStatusLabel(),
-            'is_locked' => $schedule->record?->submitted_at !== null,
-        ]);
+                $cells = [];
+                foreach ($months as $month) {
+                    $inMonth = $group->filter(fn (MaintenanceSchedule $schedule) => $schedule->planned_date?->month === $month);
+                    $cells[] = $inMonth->isEmpty() ? null : $this->cellFor($inMonth);
+                }
 
-        $currentYear = (int) now()->format('Y');
-        $years = MaintenanceSchedule::query()->distinct()->pluck('year')->push($currentYear)->push($currentYear + 1)->unique()->sort()->values();
+                return [
+                    'id' => $employee?->id,
+                    'name' => $employee?->name ?? '-',
+                    'department' => $employee?->department?->name,
+                    'location' => $employee?->location?->name,
+                    'cells' => $cells,
+                ];
+            })
+            ->values();
+
+        $years = MaintenanceSchedule::query()->distinct()->pluck('year')->push($year)->push($year + 1)->unique()->sort()->values();
 
         return Inertia::render('maintenance/schedules', [
-            'schedules' => $paginator,
+            'rows' => $rows,
+            'months' => collect($months)->map(fn (int $month) => $this->monthLabel($month))->values(),
             'filters' => [
-                'search' => $search,
                 'year' => $year,
                 'quarter' => $quarter,
                 'location_id' => $locationId,
-                'per_page' => $perPage,
             ],
             'options' => [
                 'years' => $years,
@@ -100,44 +89,50 @@ class MaintenanceScheduleController extends Controller
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'quarter' => ['required', 'integer', 'min:1', 'max:4'],
             'location_id' => ['required', 'integer', 'exists:locations,id'],
-            'planned_date' => ['required', 'date'],
             'technician_id' => [
                 'nullable', 'integer',
                 Rule::exists('accounts', 'id')->where('role', Role::Technician->value),
             ],
         ]);
 
-        $result = DB::transaction(function () use ($data): array {
+        $months = $this->quarterMonths((int) $data['quarter']);
+
+        $result = DB::transaction(function () use ($data, $months): array {
             $assignments = Mutation::query()
                 ->active()
                 ->whereHas('employee', fn (Builder $q) => $q
                     ->where('location_id', $data['location_id'])
                     ->where('is_active', true))
-                ->with('employee:id,location_id')
-                ->get();
+                ->orderBy('employee_id')
+                ->get()
+                ->groupBy('employee_id');
 
             $created = 0;
             $skipped = 0;
 
-            foreach ($assignments as $assignment) {
-                $schedule = MaintenanceSchedule::query()->firstOrCreate(
-                    [
-                        'item_id' => $assignment->item_id,
-                        'year' => $data['year'],
-                        'quarter' => $data['quarter'],
-                    ],
-                    [
-                        'employee_id' => $assignment->employee_id,
-                        'planned_date' => $data['planned_date'],
-                        'technician_id' => $data['technician_id'] ?? null,
-                        'status' => 'scheduled',
-                    ]
-                );
+            foreach ($assignments->values() as $index => $items) {
+                $plannedDate = Carbon::create((int) $data['year'], $months[$index % 3], 10)->toDateString();
 
-                if ($schedule->wasRecentlyCreated) {
-                    $created++;
-                } else {
-                    $skipped++;
+                foreach ($items as $assignment) {
+                    $schedule = MaintenanceSchedule::query()->firstOrCreate(
+                        [
+                            'item_id' => $assignment->item_id,
+                            'year' => $data['year'],
+                            'quarter' => $data['quarter'],
+                        ],
+                        [
+                            'employee_id' => $assignment->employee_id,
+                            'planned_date' => $plannedDate,
+                            'technician_id' => $data['technician_id'] ?? null,
+                            'status' => 'scheduled',
+                        ]
+                    );
+
+                    if ($schedule->wasRecentlyCreated) {
+                        $created++;
+                    } else {
+                        $skipped++;
+                    }
                 }
             }
 
@@ -158,7 +153,16 @@ class MaintenanceScheduleController extends Controller
         }
 
         $data = $request->validate([
-            'planned_date' => ['required', 'date'],
+            'planned_date' => [
+                'required', 'date',
+                function (string $attribute, mixed $value, Closure $fail) use ($schedule): void {
+                    $date = Carbon::parse($value);
+                    $start = (($schedule->quarter - 1) * 3) + 1;
+                    if ($date->year !== $schedule->year || $date->month < $start || $date->month > $start + 2) {
+                        $fail('Tanggal harus berada pada triwulan yang sama dengan jadwal.');
+                    }
+                },
+            ],
             'technician_id' => [
                 'nullable', 'integer',
                 Rule::exists('accounts', 'id')->where('role', Role::Technician->value),
@@ -170,10 +174,52 @@ class MaintenanceScheduleController extends Controller
         return back()->with('success', 'Jadwal maintenance berhasil diperbarui.');
     }
 
-    private function perPage(Request $request): int
+    /**
+     * @return array<int, int>
+     */
+    private function quarterMonths(int $quarter): array
     {
-        $perPage = (int) $request->input('per_page', 10);
+        $start = (($quarter - 1) * 3) + 1;
 
-        return in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 10;
+        return [$start, $start + 1, $start + 2];
+    }
+
+    private function monthLabel(int $month): string
+    {
+        return [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+        ][$month - 1];
+    }
+
+    /**
+     * @param  Collection<int, MaintenanceSchedule>  $schedules
+     * @return array{status: string, label: string}
+     */
+    private function cellFor(Collection $schedules): array
+    {
+        $statuses = $schedules->map(fn (MaintenanceSchedule $schedule) => $schedule->effective_status)->values();
+
+        if ($statuses->every(fn (string $status) => $status === 'done')) {
+            $status = 'done';
+        } elseif ($statuses->contains('draft')) {
+            $status = 'draft';
+        } elseif ($statuses->contains('late')) {
+            $status = 'late';
+        } else {
+            $status = 'scheduled';
+        }
+
+        return ['status' => $status, 'label' => $this->statusLabel($status)];
+    }
+
+    private function statusLabel(string $status): string
+    {
+        return match ($status) {
+            'done' => 'Selesai',
+            'draft' => 'Draf',
+            'late' => 'Terlambat',
+            default => 'Terjadwal',
+        };
     }
 }

@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\Item;
 use App\Models\Mutation;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -364,17 +365,19 @@ class MutationService
 
     private function nextTransactionNumber(): string
     {
-        $prefix = 'MUT-'.now()->format('Ymd').'-';
-        $sequence = Mutation::query()
-            ->where('transaction_no', 'like', $prefix.'%')
-            ->distinct()
-            ->count('transaction_no') + 1;
+        return Cache::lock('mutation-txn-seq', 10)->block(5, function (): string {
+            $prefix = 'MUT-'.now()->format('Ymd').'-';
+            $sequence = Mutation::query()
+                ->where('transaction_no', 'like', $prefix.'%')
+                ->distinct()
+                ->count('transaction_no') + 1;
 
-        do {
-            $number = $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-            $sequence++;
-        } while (Mutation::query()->where('transaction_no', $number)->exists());
+            do {
+                $number = $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
+                $sequence++;
+            } while (Mutation::query()->where('transaction_no', $number)->exists());
 
-        return $number;
+            return $number;
+        });
     }
 }
